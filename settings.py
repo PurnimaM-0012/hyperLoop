@@ -43,13 +43,35 @@ LEVEL_ORDER = ["prison", "research_facility"]
 RACE_SHARE = 0.4  # the race is the last 40% of the loop: 32 s of an 80 s loop
 # Each level's loop cap is in its level file ("loop_cap"), since it's level content.
 
-# --- Car health and crashes (Step 11) ---
-CAR_HEALTH = 100            # full health at the start of every race
-CAR_FULL_HIT_DAMAGE = 25    # damage from a hit at full road speed (4 big hits = wrecked); slower hits cost less
-CAR_DAMAGE_MIN_IMPACT = 120 # hits slower than this (light taps) cost nothing
+# --- Crashes and damage (Step 12: hits slow a car down; there's no health bar) ---
 CAR_CRASH_RADIUS = 14       # cars count as circles this big when they hit each other
-HEALTH_LOW = 0.5            # the health bar turns yellow at or below 50%...
-HEALTH_CRITICAL = 0.15      # ...and red at or below 15%
+BUMP_SLOW_MIN_IMPACT = 200  # a barrier or car bump at least this fast slows you...
+BUMP_SLOW_FACTOR = 0.8      # ...to 80% top speed (20% slower)...
+BUMP_SLOW_TIME = 1.0        # ...for 1 s. Bumps never break a car.
+HIT_STREAK_GAP = 3.0        # weapon hits add up only if each comes within 3 s of the last
+HITS_TO_BREAK = 4           # 4 hits in a row (a mine counts as 2) break the car
+BROKEN_SPEED_FACTOR = 0.5   # a broken car has half its top speed until repaired
+SPIN_RATE = 600             # degrees per second while spinning out after a mine
+
+# --- Weapons (Step 12). One weapon at a time, from a mystery crate. ---
+CRATE_SIZE = 20             # pixels
+GUN_AMMO = 10               # shots in a gun crate
+GUN_COOLDOWN = 0.5          # seconds between shots
+BULLET_SPEED = 900          # pixels per second, on top of the car's own speed
+BULLET_LIFE = 0.8           # seconds before a bullet that hit nothing disappears
+GUN_HIT_POINTS = 1          # towards breaking the car
+GUN_SLOW_FACTOR = 0.75      # a gun hit: 25% slower...
+GUN_SLOW_TIME = 1.5         # ...for 1.5 s
+MINE_AMMO = 3               # mines in a mine crate
+MINE_COOLDOWN = 1.0         # seconds between drops
+MINE_RADIUS = 8             # pixels
+MINE_SAFE_TIME = 1.0        # your own mine can't hit you until it's 1 s old
+MINE_HIT_POINTS = 2         # a mine counts as 2 gun hits towards breaking
+MINE_SLOW_FACTOR = 0.4      # a mine: 60% slower...
+MINE_SLOW_TIME = 2.0        # ...for 2 s...
+MINE_SPIN_TIME = 0.6        # ...after spinning out for 0.6 s
+GUN_SHAKE_IMPACT = 250      # how hard the screen shakes when you're shot...
+MINE_SHAKE_IMPACT = 400     # ...or hit a mine (same scale as barrier hits)
 
 # --- Rival AI (Step 11). Same car settings as yours; these are how it DRIVES. ---
 RIVAL_WAYPOINT_REACH = 3    # tiles: this close to a waypoint, it aims for the next one
@@ -58,6 +80,12 @@ RIVAL_BRAKE_ANGLE = 50      # degrees: brake for corners sharper than this...
 RIVAL_BRAKE_SPEED = 220     # ...when going faster than this
 RUBBER_BAND_DISTANCE = 6    # tiles: within this distance of you, the rival flips a coin...
 RUBBER_BAND_CHANGE = 0.15   # ...and drives 15% faster or slower until it's further away
+RIVAL_AIM_ANGLE = 10        # degrees: it shoots when you're this close to straight ahead...
+RIVAL_AIM_RANGE = 12        # ...and within this many tiles
+RIVAL_MINE_ANGLE = 30       # degrees: it drops a mine when you're this close to straight behind...
+RIVAL_MINE_RANGE = 6        # ...and within this many tiles
+RIVAL_REPAIR_CHANCE = 0.5   # when a rival breaks, the chance it gets repaired...
+RIVAL_REPAIR_TIME = 3.0     # ...after this many seconds
 
 # --- Time loop ---
 WARNING_TIME = 10         # the timer turns red at or below this many seconds
@@ -88,7 +116,7 @@ CAR_HANDBRAKE_DRAG = 1.5    # the handbrake also scrubs off some forward speed
 CAR_HANDBRAKE_STEER = 1.3   # and lets you turn a little harder, to kick the back out
 CAR_BOUNCE = 0.4            # fraction of speed kept (reversed) when hitting a barrier
 OFFROAD_DRAG = 2.0          # extra drag on slow tiles like grass (was 1.5)
-OFFROAD_SLOWDOWN = 3.0      # how fast speed above the grass limit fades when you drive onto grass
+OFFROAD_SLOWDOWN = 3.0      # how fast speed above the limit fades (driving onto grass, or just hit)
 SKID_SPEED = 90             # sideways speed above which tyres leave skid marks and dust
 SPEED_DISPLAY_SCALE = 0.25  # pixels/second -> the "km/h" shown on the speedometer
 
@@ -120,9 +148,9 @@ ROAD_ARROW = (175, 160, 120)   # direction arrows painted on the track
 DUST = (150, 135, 110)         # dust puffs when sliding
 RIVAL_BODY = (70, 130, 200)    # the rival's car: steel blue, easy to tell from yours
 RIVAL_FRONT = (30, 60, 100)
-WRECK_BODY = (75, 72, 68)      # a wrecked car turns grey
-WRECK_FRONT = (45, 43, 40)
-HEALTH_GOOD = (120, 210, 110)  # health bar: green above 50%
-HEALTH_WARN = (230, 200, 60)   # yellow at 50% or less
-HEALTH_BAD = (225, 60, 50)     # red at 15% or less
-HEALTH_BACK = (55, 50, 46)     # the empty part of the bar
+STATUS_WARN = (230, 200, 60)   # "SLOWED" in the race HUD
+STATUS_BAD = (225, 60, 50)     # "BROKEN" in the race HUD
+CRATE = (150, 110, 60)         # mystery weapon crates
+BULLET = (255, 230, 140)
+MINE = (40, 38, 36)
+MINE_LIGHT = (225, 60, 50)     # the blinking light on a mine

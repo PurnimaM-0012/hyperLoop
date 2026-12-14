@@ -29,7 +29,7 @@ python main.py
 
 Keys in a level: WASD/arrows move, Q drop item, C skip to the race, Y/N answer "Race?",
 R race from the "cleared" screen, F5 save, Esc menu.
-On the track: WASD drive, Space drift, Tab tuning panel, Esc give up, Enter leave results.
+On the track: WASD drive, Space drift, Shift use weapon, Tab tuning panel, Esc give up, Enter leave results.
 Debug keys: R reset loop, B +1 bag slot.
 
 ## Code map
@@ -44,10 +44,11 @@ Debug keys: R reset loop, B +1 bag slot.
 | `bag.py` | Limited-slot inventory; items have `kind` and `persistent` |
 | `machine.py` | `Part` (states ON_GROUND / CARRIED / INSTALLED, dropping) and `Machine` |
 | `camera.py` | World -> screen coordinates, follows the player, clamps at map edges; smooth follow and screen shake for racing |
-| `car.py` | Arcade car: angle + velocity, eased steering, grip/handbrake drift, grass slowdown, barrier bounce; health, `take_damage()`, wrecks; `bump_cars()` for car-to-car crashes |
-| `rival.py` | `RivalDriver`: steers a rival car along the track's waypoints; the 6-tile, 15% coin-flip rubber band |
+| `car.py` | Arcade car: angle + velocity, eased steering, grip/handbrake drift, grass slowdown, barrier bounce; damage = slow-downs (`bump()`, `take_hit()`), hit streak -> `broken` (half speed), mine spin-out; one weapon + ammo + cooldown; `bump_cars()` for car-to-car crashes |
+| `rival.py` | `RivalDriver`: steers a rival car along the track's waypoints; the 6-tile, 15% coin-flip rubber band; when to shoot / drop mines; 50% chance a broken rival is repaired after 3 s |
+| `weapons.py` | Mystery `Crate` (gun or mines, replaces your weapon), `Bullet` (path check against tunnelling), `Mine`, `use_weapon()`, `gun_hit()`, `mine_hit()` |
 | `tuning.py` | Live tuning panel on the track (Tab); F6 writes `tuning.txt` |
-| `levels/tracks/` | Race tracks as text maps (`=` start/finish line, digits `1` `2` `3` = checkpoints in order, `>` `v` `<` `^` arrows, `,` grass at 25% speed), plus `rival_starts` and `waypoints` |
+| `levels/tracks/` | Race tracks as text maps (`=` start/finish line, digits `1` `2` `3` = checkpoints in order, `>` `v` `<` `^` arrows, `,` grass at 25% speed), plus `rival_starts`, `waypoints` and `crates` |
 | `time_loop.py` | The countdown and `format_time()` |
 | `progress.py` | Persistent state (never touched by `reset_loop()`), saved to `save.json`; `best_bonus` per level, and `loop_length()` worked out from it |
 | `settings.py` | Every tunable number and colour |
@@ -60,11 +61,14 @@ Steps 1-11 done (loop, movement, timer, parts, progress/saving, levels/menu, res
 facility + portals + camera, bag, arcade car with live tuning, race rules: "Race? Y/N"
 at the 40% mark with the timer paused, 1 lap with checkpoints, bonus = slot + time left,
 best bonus per level, loop cap 160 s placeholder, skip to race, race after clearing;
-rival AI with the same car settings, car health 100 with damage from barriers and
-car crashes, wrecks lose / all rivals wrecked wins at once).
+rival AI with the same car settings; weapons: front gun and mines from mystery crates,
+Shift fires, the rival shoots too; no health bar: hits slow a car (gun 25%/1.5 s, mine
+spin + 60%/2 s, hard bump 20%/1 s), 4 hits each within 3 s (mine = 2) break it to half
+speed; your repairs need scrap/fuel (later step), a broken rival is repaired 50% of the time).
 Race rules: no race in the Prison (races start at the Research Facility); a bonus only
 counts on the first visit to a level (replays are practice).
-Next: Step 12 (weapons). Later: repairs/fuel/salvage, utilities, town puzzles/traps/NPCs. See the design doc.
+Next: Step 13 (utilities), to be discussed together with the levels after the Research
+Facility and each level's town puzzles. Later: repairs/fuel/salvage, traps, NPCs. See the design doc.
 
 ## Conventions
 

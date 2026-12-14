@@ -20,6 +20,7 @@ from level import Level, Track, read_level_name
 from machine import Part
 from player import Player
 from rival import RivalDriver
+from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
 
 
@@ -553,13 +554,13 @@ class LevelScene:
 
 
 # =====================================================================
-#  RACING (Step 11: one lap against a rival and the clock)
+#  RACING (one lap against a rival and the clock, with weapons)
 # =====================================================================
 
 class RaceScene:
     RACING = "racing"
-    WON = "won"          # first over the line, or every rival wrecked
-    LOST = "lost"        # out of time, gave up, wrecked, or a rival won
+    WON = "won"          # first over the line
+    LOST = "lost"        # out of time, gave up, or a rival finished first
 
     def __init__(self, game, return_to, track_id, slot):
         self.game = game
@@ -574,6 +575,11 @@ class RaceScene:
             rival_car = Car(start, self.track.start_angle, settings.RIVAL_BODY, settings.RIVAL_FRONT)
             self.rivals.append(RivalDriver(rival_car, self.track.waypoints))
         self.camera = Camera()
+        # Weapons (Step 12): mystery crates on the track, and every bullet
+        # and mine in play. Each race starts fresh: all crates back, no shots.
+        self.crates = [Crate(centre) for centre in self.track.crates]
+        self.bullets = []
+        self.mines = []
 
         # The race clock. The race slot is the time left in the loop, so
         # running out here means the loop is over.
@@ -612,18 +618,13 @@ class RaceScene:
 
     def check_result(self):
         """Has the race been decided this frame?"""
-        if self.car.wrecked:
-            self.lose("Your car is wrecked")
-        elif self.rivals and all(rival.car.wrecked for rival in self.rivals):
-            # Every rival is wrecked: you win at once, keeping the time left.
+        if self.crossed_line(self.car):
             self.win()
-        elif self.crossed_line(self.car):
-            self.win()
-        else:
-            for rival in self.rivals:
-                if not rival.car.wrecked and self.crossed_line(rival.car):
-                    self.lose("The rival finished first")
-                    break
+            return
+        for rival in self.rivals:
+            if self.crossed_line(rival.car):
+                self.lose("The rival finished first")
+                return
 
     def win(self):
         # Design doc: bonus = the race slot + the time left in it at the finish.
@@ -665,15 +666,66 @@ class RaceScene:
             steer += 1
         return throttle, brake, steer, keys[pygame.K_SPACE]
 
+    def player_fires(self):
+        """Shift (either one) uses your weapon. Holding it keeps firing,
+        as fast as the weapon's cooldown allows."""
+        keys = pygame.key.get_pressed()
+        return keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
+
     def drive(self, car, controls, dt):
-        """Move one car for this frame and apply barrier damage.
-        A wreck doesn't move. Returns how hard it hit a barrier."""
-        if car.wrecked:
-            return 0
+        """Move one car for this frame. A hard barrier hit slows it for a
+        moment. Returns how hard it hit a barrier."""
         throttle, brake, steer, handbrake = controls
         impact = car.update(dt, throttle, brake, steer, handbrake, self.track.area)
-        car.take_damage(impact)
+        car.bump(impact)
         return impact
+
+    def update_weapons(self, dt, racing):
+        """Crates, firing, and everything bullets and mines hit.
+        Returns how hard YOUR car was hit, for the screen shake."""
+        cars = self.all_cars()
+        felt = 0
+        if racing:
+            # Driving over a crate opens it (and replaces your weapon).
+            for car in cars:
+                for crate in self.crates:
+                    if crate.touches(car):
+                        crate.open_for(car)
+            # Fire: Shift for you, the AI's choice for each rival.
+            if self.player_fires():
+                use_weapon(self.car, self.bullets, self.mines)
+            for rival in self.rivals:
+                if rival.wants_to_fire(self.car):
+                    use_weapon(rival.car, self.bullets, self.mines)
+
+        # Bullets fly until they hit a car or a barrier, or run out of life.
+        # We build a NEW list of the bullets still flying, because removing
+        # items from a list while looping over it skips some of them.
+        flying = []
+        for bullet in self.bullets:
+            bullet.update(dt)
+            target = next((car for car in cars if bullet.hits(car)), None)
+            if target is not None:
+                gun_hit(target)
+                if target is self.car:
+                    felt = max(felt, settings.GUN_SHAKE_IMPACT)
+            elif bullet.life > 0 and not bullet.hit_wall(self.track.area.walls):
+                flying.append(bullet)
+        self.bullets = flying
+
+        # Mines wait where they were dropped until a car touches one.
+        waiting = []
+        for mine in self.mines:
+            mine.update(dt)
+            target = next((car for car in cars if mine.hits(car)), None)
+            if target is not None:
+                mine_hit(target)
+                if target is self.car:
+                    felt = max(felt, settings.MINE_SHAKE_IMPACT)
+            else:
+                waiting.append(mine)
+        self.mines = waiting
+        return felt
 
     def update(self, dt):
         racing = (self.state == RaceScene.RACING)
@@ -691,21 +743,25 @@ class RaceScene:
         for rival in self.rivals:
             if racing:
                 rival.rubber_band(self.car)
+            rival.update_repair(dt)
             self.drive(rival.car, rival.controls() if racing else no_input, dt)
 
-        # 2. Car-to-car crashes: check every PAIR of cars once. Both cars in
-        # a crash lose health, the same way as hitting a barrier.
+        # 2. Car-to-car crashes: check every PAIR of cars once. A hard crash
+        # slows both cars for a moment, like a hard barrier hit.
         cars = self.all_cars()
         for i in range(len(cars)):
             for j in range(i + 1, len(cars)):
                 crash = bump_cars(cars[i], cars[j])
                 if crash > 0:
-                    cars[i].take_damage(crash)
-                    cars[j].take_damage(crash)
+                    cars[i].bump(crash)
+                    cars[j].bump(crash)
                     if cars[i] is self.car:
                         impact = max(impact, crash)  # you feel your own crashes
 
-        # 3. The rules: wrecks, checkpoints and the finish.
+        # 3. Weapons: crates, firing, bullets and mines.
+        impact = max(impact, self.update_weapons(dt, racing))
+
+        # 4. The rules: checkpoints and the finish.
         if racing:
             self.check_result()
 
@@ -747,38 +803,51 @@ class RaceScene:
         for x, y, _, _, life in self.dust:
             spot = camera.to_screen(pygame.Rect(round(x), round(y), 0, 0)).topleft
             pygame.draw.circle(screen, settings.DUST, spot, 2 + life * 6)  # shrinks as it fades
+        for thing in self.crates + self.mines:
+            thing.draw(screen, camera)
         for rival in self.rivals:
             rival.car.draw(screen, camera)
         self.car.draw(screen, camera)  # yours last, so it's on top
+        for bullet in self.bullets:
+            bullet.draw(screen, camera)
         self.draw_hud(screen)
         if self.state != RaceScene.RACING:
             self.draw_result(screen)
         self.game.tuning.draw(screen, self.game.fonts)
 
-    def draw_health(self, screen, topleft):
-        """Your car's health bar: green, yellow at 50% or less, red at 15% or less."""
-        share = self.car.health_share()
-        if share <= settings.HEALTH_CRITICAL:
-            colour = settings.HEALTH_BAD
-        elif share <= settings.HEALTH_LOW:
-            colour = settings.HEALTH_WARN
+    def draw_car_status(self, screen):
+        """Top left: your weapon and ammo, then hits in a row and the car's
+        state. (The FPS counter, drawn by main.py, sits to the left of line 1.)"""
+        fonts = self.game.fonts
+        car = self.car
+        if car.weapon == "gun":
+            weapon = f"Gun: {car.ammo} shot{'s' if car.ammo != 1 else ''}   Shift: fire"
+        elif car.weapon == "mine":
+            weapon = f"Mines: {car.ammo}   Shift: drop"
         else:
-            colour = settings.HEALTH_GOOD
-        bar = pygame.Rect(topleft, (160, 14))
-        pygame.draw.rect(screen, settings.HEALTH_BACK, bar)
-        filled = bar.copy()
-        filled.width = round(bar.width * share)
-        pygame.draw.rect(screen, colour, filled)
-        label = self.game.fonts["small"].render(f"Car {self.car.health:.0f}", True, settings.TEXT)
-        screen.blit(label, label.get_rect(midleft=(bar.right + 8, bar.centery)))
+            weapon = "No weapon: drive over a crate"
+        screen.blit(fonts["small"].render(weapon, True, settings.TEXT), (96, 12))
+
+        # Line 2: "Hits 2/4" only while a streak is still live (within 3 s).
+        x = 16
+        parts = []
+        if car.hit_streak > 0 and car.time_since_hit <= settings.HIT_STREAK_GAP:
+            parts.append((f"Hits {car.hit_streak}/{settings.HITS_TO_BREAK}", settings.TEXT))
+        if car.broken:
+            parts.append(("BROKEN: half speed", settings.STATUS_BAD))
+        if car.slow_left > 0:
+            parts.append(("SLOWED", settings.STATUS_WARN))
+        if not parts:
+            parts.append(("Car OK", settings.DIM_TEXT))
+        for text, colour in parts:
+            surface = fonts["small"].render(text, True, colour)
+            screen.blit(surface, (x, 36))
+            x += surface.get_width() + 16
 
     def draw_hud(self, screen):
         fonts = self.game.fonts
         pygame.draw.rect(screen, settings.HUD_BAR, (0, 0, settings.SCREEN_WIDTH, settings.HUD_HEIGHT))
-        # Top left: health, beside the FPS counter (drawn by main.py); the track below.
-        self.draw_health(screen, (96, 14))
-        name = fonts["small"].render(self.track.name, True, settings.TEXT)
-        screen.blit(name, (16, 36))
+        self.draw_car_status(screen)
 
         # Centre: the race clock, red in the last few seconds, and what's next.
         colour = settings.TIMER_WARNING if self.time_left <= settings.WARNING_TIME else settings.TEXT
@@ -808,11 +877,8 @@ class RaceScene:
         after_clearing = (self.return_to.state == LevelScene.CLEARED)
         if self.state == RaceScene.WON:
             title, colour = "You won!", settings.WIN
-            if self.rivals and all(rival.car.wrecked for rival in self.rivals):
-                lines = ["Every rival is wrecked!"]
-            else:
-                lines = [f"Lap {self.slot - self.time_left:.1f} s."]
-            lines[0] += f"  Bonus: {self.slot:.1f} + {self.time_left:.1f} = {self.bonus:.1f} s"
+            lines = [f"Lap {self.slot - self.time_left:.1f} s.  "
+                     f"Bonus: {self.slot:.1f} + {self.time_left:.1f} = {self.bonus:.1f} s"]
             if not self.return_to.bonus_counts:
                 lines.append("Practice: this level is already cleared, so loops don't get longer")
             elif self.new_best:

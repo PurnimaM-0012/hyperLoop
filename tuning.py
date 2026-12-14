@@ -34,7 +34,7 @@ TUNABLE = [
     ("CAR_HANDBRAKE_DRAG", 0.1, "speed lost while drifting"),
     ("CAR_BOUNCE", 0.05, "speed kept when hitting a barrier"),
     ("OFFROAD_DRAG", 0.1, "extra slowing on grass"),
-    ("OFFROAD_SLOWDOWN", 0.25, "how fast speed drops entering grass"),
+    ("OFFROAD_SLOWDOWN", 0.25, "how fast speed drops onto grass / when hit"),
     ("CAMERA_LOOKAHEAD", 0.05, "how far ahead the camera looks (s)"),
     ("CAMERA_SMOOTHING", 0.5, "how quickly the camera catches up"),
 ]

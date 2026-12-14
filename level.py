@@ -101,6 +101,7 @@ class Track:
       "rival_starts"  [column, row] of each rival car's start tile
       "waypoints"     [column, row] points along the racing line, in order,
                       that rivals steer towards (see rival.py)
+      "crates"        [column, row] of each mystery weapon crate (weapons.py)
     """
 
     def __init__(self, track_id):
@@ -135,6 +136,8 @@ class Track:
         self.rival_starts = [(col * size + size / 2, row * size + size / 2)
                              for col, row in data.get("rival_starts", [])]
         self.waypoints = data.get("waypoints", [])
+        self.crates = [(col * size + size / 2, row * size + size / 2)
+                       for col, row in data.get("crates", [])]
         if self.rival_starts and len(self.waypoints) < 2:
             raise ValueError(f"{file_name}: rivals need at least 2 \"waypoints\" to follow")
 

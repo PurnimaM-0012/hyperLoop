@@ -44,45 +44,88 @@ class Car:
         self.rect = pygame.Rect(0, 0, settings.CAR_HITBOX, settings.CAR_HITBOX)
         self.rect.center = (round(self.pos.x), round(self.pos.y))
 
-        # Health (Step 11). Every car starts each race with full health;
-        # hits take it away, and at 0 the car is wrecked.
-        self.health = settings.CAR_HEALTH
         # Multiplies the top speed. 1 = normal. The rival's rubber band
         # changes it (rival.py); the player's car always keeps 1.
         self.speed_factor = 1.0
+
+        # --- Damage (Step 12). There is no health bar: hits SLOW the car
+        # for a while, and enough hits close together BREAK it.
+        self.slow_factor = 1.0       # top speed share while slowed (0.75 = 25% slower)
+        self.slow_left = 0.0         # seconds until the slow-down wears off
+        self.spin_left = 0.0         # seconds of spinning out (mine hits); no control meanwhile
+        self.hit_streak = 0          # hits close together; at HITS_TO_BREAK the car breaks
+        self.time_since_hit = 999.0  # seconds since the last weapon hit
+        self.broken = False          # broken = half top speed until repaired
+
+        # --- The weapon it carries (Step 12): None, "gun" or "mine".
+        # One at a time; a new crate replaces it.
+        self.weapon = None
+        self.ammo = 0
+        self.cooldown = 0.0          # seconds until the weapon can be used again
 
         # Every car has the same handling (settings.CAR_...); only the
         # colour differs. Later, car models will have their own settings.
         self.image = car_picture(body_colour or settings.CAR_BODY,
                                  front_colour or settings.CAR_FRONT)
 
-    # ---------------- health ----------------
+    # ---------------- damage ----------------
 
-    @property
-    def wrecked(self):
-        return self.health <= 0
+    def slow_down(self, factor, seconds):
+        """Slow the car: top speed times 'factor' for 'seconds'.
 
-    def health_share(self):
-        """Health left as a share of full: 1 = full, 0.5 = half, 0 = wrecked."""
-        return self.health / settings.CAR_HEALTH
-
-    def take_damage(self, impact):
-        """Lose health from a hit at 'impact' speed (pixels per second).
-
-        Light taps cost nothing. Above that, harder hits cost more: a hit at
-        full road speed costs CAR_FULL_HIT_DAMAGE (25 of the 100 health),
-        never more. Returns the damage taken.
+        If it's already slowed, keep whichever slow-down is stronger and
+        whichever lasts longer, so a small hit can't cancel a big one.
         """
-        if self.wrecked or impact < settings.CAR_DAMAGE_MIN_IMPACT:
-            return 0
-        damage = min(settings.CAR_FULL_HIT_DAMAGE,
-                     settings.CAR_FULL_HIT_DAMAGE * impact / settings.CAR_MAX_SPEED)
-        self.health = max(0, self.health - damage)
-        if self.wrecked:
-            # A wreck stops dead and turns grey. It stays on the track as an obstacle.
-            self.velocity = pygame.Vector2(0, 0)
-            self.image = car_picture(settings.WRECK_BODY, settings.WRECK_FRONT)
-        return damage
+        if self.slow_left > 0:
+            self.slow_factor = min(self.slow_factor, factor)
+        else:
+            self.slow_factor = factor
+        self.slow_left = max(self.slow_left, seconds)
+
+    def bump(self, impact):
+        """A barrier or another car, at 'impact' speed. Hard bumps slow the
+        car for a moment; light ones do nothing. Bumps never break a car."""
+        if impact >= settings.BUMP_SLOW_MIN_IMPACT:
+            self.slow_down(settings.BUMP_SLOW_FACTOR, settings.BUMP_SLOW_TIME)
+
+    def take_hit(self, points, slow_factor, slow_time, spin_time=0.0):
+        """A weapon hit. 'points' count towards breaking the car (gun 1, mine 2).
+
+        Hits only add up while they come close together: if the last hit
+        was more than HIT_STREAK_GAP seconds ago, the count starts again.
+        Returns True if this hit broke the car.
+        """
+        if self.time_since_hit > settings.HIT_STREAK_GAP:
+            self.hit_streak = 0
+        self.hit_streak += points
+        self.time_since_hit = 0.0
+        self.slow_down(slow_factor, slow_time)
+        self.spin_left = max(self.spin_left, spin_time)
+        if self.hit_streak >= settings.HITS_TO_BREAK and not self.broken:
+            self.broken = True
+            self.hit_streak = 0
+            return True
+        return False
+
+    def repair(self):
+        self.broken = False
+
+    def update_timers(self, dt):
+        """Count down the slow-down, spin and weapon cooldown."""
+        self.slow_left = max(0.0, self.slow_left - dt)
+        if self.slow_left == 0:
+            self.slow_factor = 1.0
+        self.spin_left = max(0.0, self.spin_left - dt)
+        self.cooldown = max(0.0, self.cooldown - dt)
+        self.time_since_hit += dt
+
+    def top_speed(self, terrain):
+        """The fastest the car may go right now: road or grass, rubber band,
+        slow-downs, and half speed when broken all multiply together."""
+        top = settings.CAR_MAX_SPEED * terrain * self.speed_factor * self.slow_factor
+        if self.broken:
+            top *= settings.BROKEN_SPEED_FACTOR
+        return top
 
     # ---------------- directions ----------------
 
@@ -119,6 +162,15 @@ class Car:
         area: the track, for barriers and tile speeds.
         Returns how hard the car hit a barrier this frame (0 = no hit).
         """
+        self.update_timers(dt)
+        if self.spin_left > 0:
+            # Spinning out (hit by a mine): the driver has no control, and
+            # the car whirls round. Grip then fights the sideways slide,
+            # which scrubs off speed.
+            throttle = brake = handbrake = False
+            steer = 0
+            self.angle = (self.angle + settings.SPIN_RATE * dt) % 360
+
         speed = self.forward_speed()
 
         # --- 1. Steering.
@@ -150,9 +202,14 @@ class Car:
         forward_part = self.velocity.dot(forward)
         sideways_part = self.velocity.dot(right)
 
+        # The speed limit right now (lower on grass, when slowed or broken).
+        terrain = area.speed_at(self.pos)          # 1 on road, 0.25 on grass
+        top = self.top_speed(terrain)
+
         # --- 3. Throttle, brake and reverse act along the forward direction.
-        if throttle:
-            forward_part += settings.CAR_ACCELERATION * dt
+        # The throttle can't push past the limit; extra speed bleeds off in step 6.
+        if throttle and forward_part < top:
+            forward_part = min(top, forward_part + settings.CAR_ACCELERATION * dt)
         if brake:
             if forward_part > 5:
                 # Moving forwards: brake, but never past a standstill.
@@ -162,7 +219,6 @@ class Car:
 
         # --- 4. Friction. Rolling resistance always; more on grass; more
         # with the handbrake on.
-        terrain = area.speed_at(self.pos)          # 1 on road, 0.5 on grass
         drag = settings.CAR_DRAG
         if terrain < 1:
             drag += settings.OFFROAD_DRAG
@@ -175,14 +231,11 @@ class Car:
         grip = settings.CAR_HANDBRAKE_GRIP if handbrake else settings.CAR_GRIP
         sideways_part = fade(sideways_part, grip, dt)
 
-        # --- 6. Speed limits (lower on slow tiles like grass).
-        top = settings.CAR_MAX_SPEED * terrain * self.speed_factor
-        if forward_part > top and terrain < 1:
-            # Driving onto grass: bleed off the extra speed over a moment,
-            # instead of cutting it instantly (which feels like hitting a wall).
+        # --- 6. Speed limit. Above it (driving onto grass, just hit, just
+        # broken), bleed off the extra speed over a moment instead of
+        # cutting it instantly, which would feel like hitting a wall.
+        if forward_part > top:
             forward_part = top + fade(forward_part - top, settings.OFFROAD_SLOWDOWN, dt)
-        else:
-            forward_part = min(forward_part, top)
         forward_part = max(-settings.CAR_REVERSE_MAX_SPEED, forward_part)
 
         # Put the two parts back together.
@@ -253,10 +306,7 @@ def bump_cars(a, b):
     distance between their centres is less than the two radii added up.
     That is much simpler than testing two rotated rectangles.
     Returns the crash speed (how fast they were closing in), 0 for no crash.
-    A wreck doesn't move: it acts like a barrier for the other car.
     """
-    if a.wrecked and b.wrecked:
-        return 0
     offset = b.pos - a.pos
     distance = offset.length()
     touching = 2 * settings.CAR_CRASH_RADIUS
@@ -266,15 +316,10 @@ def bump_cars(a, b):
     # 'normal' is the length-1 direction from a to b: the line of the crash.
     normal = offset / distance
 
-    # How much of the push each car takes: half each, or all of it for the
-    # car that can still move when the other is a wreck.
-    share_a = 0 if a.wrecked else (1 if b.wrecked else 0.5)
-    share_b = 1 - share_a
-
-    # 1. Push them apart so they no longer overlap.
+    # 1. Push them apart so they no longer overlap, half each.
     overlap = touching - distance
-    a.pos -= normal * overlap * share_a
-    b.pos += normal * overlap * share_b
+    a.pos -= normal * overlap / 2
+    b.pos += normal * overlap / 2
     a.sync_rect()
     b.sync_rect()
 
@@ -285,8 +330,8 @@ def bump_cars(a, b):
         return 0
 
     # 3. Bounce: take that closing speed away and send some of it back the
-    # other way (CAR_BOUNCE, the same as for barriers), shared between the cars.
+    # other way (CAR_BOUNCE, the same as for barriers), half to each car.
     change = closing * (1 + settings.CAR_BOUNCE)
-    a.velocity -= normal * change * share_a
-    b.velocity += normal * change * share_b
+    a.velocity -= normal * change / 2
+    b.velocity += normal * change / 2
     return closing

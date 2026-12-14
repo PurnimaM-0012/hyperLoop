@@ -29,6 +29,7 @@ class RivalDriver:
                           for col, row in waypoints]
         self.target = 0            # index of the waypoint it's heading for
         self.near_player = False   # was it near your car last frame? (for the rubber band)
+        self.repair_left = None    # seconds until a broken rival is repaired, or None
 
     def controls(self):
         """Decide this frame's 'keys'. Returns (throttle, brake, steer, handbrake)."""
@@ -75,3 +76,47 @@ class RivalDriver:
         elif not near:
             self.car.speed_factor = 1.0
         self.near_player = near
+
+    def wants_to_fire(self, player_car):
+        """Should the rival use its weapon this frame?
+
+        Gun: when you're nearly straight ahead and in range.
+        Mines: when you're close behind it.
+        It doesn't aim ahead of you ("leading" the shot), so a fast,
+        swerving player can dodge.
+        """
+        car = self.car
+        if car.weapon is None or car.cooldown > 0:
+            return False
+        to_player = player_car.pos - car.pos
+        distance = to_player.length()
+        if distance == 0:
+            return False
+        # angle_to() gives the turn from the car's nose to you, in degrees;
+        # wrap it into -180..180 like the steering does.
+        angle = (car.forward().angle_to(to_player) + 540) % 360 - 180
+        if car.weapon == "gun":
+            in_range = distance < settings.RIVAL_AIM_RANGE * settings.TILE_SIZE
+            return in_range and abs(angle) < settings.RIVAL_AIM_ANGLE
+        # Mines: you're behind when the angle is near 180 either way.
+        in_range = distance < settings.RIVAL_MINE_RANGE * settings.TILE_SIZE
+        return in_range and abs(angle) > 180 - settings.RIVAL_MINE_ANGLE
+
+    def update_repair(self, dt):
+        """When the rival's car breaks, flip a coin: half the time it's
+        repaired after RIVAL_REPAIR_TIME seconds, otherwise it stays broken
+        for the rest of the race. (Your car can't be repaired mid-race yet:
+        that needs scrap and fuel, which come in a later step.)"""
+        car = self.car
+        if not car.broken:
+            self.repair_left = None
+            return
+        if self.repair_left is None:  # it has only just broken: flip once
+            if random.random() < settings.RIVAL_REPAIR_CHANCE:
+                self.repair_left = settings.RIVAL_REPAIR_TIME
+            else:
+                self.repair_left = float("inf")  # never: infinity never counts down to 0
+        self.repair_left -= dt
+        if self.repair_left <= 0:
+            car.repair()
+            self.repair_left = None
