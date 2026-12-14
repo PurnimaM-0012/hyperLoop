@@ -9,7 +9,8 @@
 #                   Q              drop the last item picked up
 #                   Esc            menu          R    DEBUG: reset the loop now
 #                   B              DEBUG: one more bag slot
-#                   C              skip to the race now (the time until the race slot is lost)
+#                   C              use a utility (mirror shard, rope, EMP) on what's next to you
+#                   X              skip to the race now (the time until the race slot is lost)
 #                   Y / N          answer "Race?" when the race slot (last 40% of the loop) begins
 #                   R              on the "cleared" screen: race for a time bonus first
 #

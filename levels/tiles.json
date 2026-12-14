@@ -8,5 +8,10 @@
   ">": {"name": "arrow right", "solid": false, "colour": [34, 31, 28], "arrow": 0},
   "v": {"name": "arrow down", "solid": false, "colour": [34, 31, 28], "arrow": 90},
   "<": {"name": "arrow left", "solid": false, "colour": [34, 31, 28], "arrow": 180},
-  "^": {"name": "arrow up", "solid": false, "colour": [34, 31, 28], "arrow": 270}
+  "^": {"name": "arrow up", "solid": false, "colour": [34, 31, 28], "arrow": 270},
+  "~": {"name": "poisonous moat", "solid": false, "colour": [70, 135, 55]},
+  "l": {"name": "laser beam (floor under it; the beam is drawn by the game)", "solid": false, "colour": [34, 31, 28]},
+  "o": {"name": "mirror stand", "solid": false, "colour": [95, 105, 120]},
+  "r": {"name": "rope post", "solid": false, "colour": [120, 90, 55]},
+  "+": {"name": "robot charging station", "solid": false, "colour": [60, 80, 110]}
 }

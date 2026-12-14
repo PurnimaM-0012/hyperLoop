@@ -22,6 +22,8 @@ from player import Player
 from rival import RivalDriver
 from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
+from traps import in_moat
+from utilities import Utility
 
 
 # =====================================================================
@@ -193,6 +195,24 @@ def update_parts(player, parts, machine):
             machine.install(part)
 
 
+def update_utilities(player, utilities):
+    """Pick up utilities you walk over (if the bag has room).
+    Returns the ones picked up this frame. Unlike parts they aren't solid,
+    so we test the player's own box."""
+    picked = []
+    for utility in utilities:
+        if utility.state != Utility.ON_GROUND:
+            continue
+        if utility.just_dropped:
+            if not player.rect.colliderect(utility.rect):
+                utility.just_dropped = False  # stepped away: it can be picked up again
+        elif player.bag.has_room() and player.rect.colliderect(utility.rect):
+            utility.state = Utility.CARRIED
+            player.bag.add(utility)
+            picked.append(utility)
+    return picked
+
+
 def darken(screen):
     """Dim everything already drawn, so an overlay's text stands out."""
     # SRCALPHA gives the surface see-through pixels; the 4th number
@@ -241,6 +261,11 @@ class LevelScene:
         self.message_colour = settings.TEXT
         self.message_time_left = 0
 
+        # Utilities used during THIS loop (their ids). If the loop resets
+        # they come back; if you clear the level in this loop, they're gone.
+        self.used_this_loop = set()
+        self.setup_utilities()
+
     # ---------------- helpers ----------------
 
     @property
@@ -266,8 +291,9 @@ class LevelScene:
         self.message_text, self.message_colour = text, colour
         self.message_time_left = settings.MESSAGE_TIME
 
-    def reset_loop(self, announce=True):
-        """Reset EVERYTHING that belongs to this loop only. Never 'progress'."""
+    def reset_loop(self, announce=True, reason=None):
+        """Reset EVERYTHING that belongs to this loop only. Never 'progress'.
+        'reason' is shown instead of "The loop resets..." (e.g. a trap)."""
         self.area_name = self.level.start_area  # every loop starts at the machine
         self.player.reset()  # back to S; parts leave the bag (they go home below)
         self.portal_ready = True
@@ -279,8 +305,91 @@ class LevelScene:
         self.level.machine.reset()
         for part in self.level.parts:
             part.reset()
+        # Traps: lasers back on, mirrors and bridges gone, robots back to
+        # the start of their routes.
+        for area in self.level.areas.values():
+            area.reset_traps()
+        for robot in self.level.robots:
+            robot.reset()
+        self.used_this_loop = set()
+        self.setup_utilities()
         if announce:
-            self.show_message("The loop resets...", settings.TIMER_WARNING)
+            self.show_message(reason or "The loop resets...", settings.TIMER_WARNING)
+
+    def setup_utilities(self):
+        """Start of a loop: utilities you own go into your bag (while there's
+        room); every other utility lies where it was found.
+
+        Only THIS level's utilities go in the bag for now. Ones you own from
+        other levels wait until the locker at the machine exists (design doc).
+        """
+        bag = self.player.bag
+        bag.items = [item for item in bag.items if item.kind != "utility"]
+        for utility in self.level.utilities:
+            utility.reset()
+            if utility.id in self.progress.utilities and bag.has_room():
+                utility.state = Utility.CARRIED
+                bag.add(utility)
+
+    def use_utility(self):
+        """C: use a utility from the bag on whatever it works on here.
+        The newest one that can do something here is used."""
+        bag = self.player.bag
+        carried = [item for item in bag.items if item.kind == "utility"]
+        if not carried:
+            self.show_message("No utility in the bag")
+            return
+        for utility in reversed(carried):
+            if self.apply_utility(utility):
+                bag.remove(utility)
+                utility.state = Utility.USED
+                self.used_this_loop.add(utility.id)
+                self.show_message(f"Used the {utility.name}")
+                return
+        self.show_message("Nothing here to use it on")
+
+    def apply_utility(self, utility):
+        """Try a utility here. Returns True if it did something."""
+        # 'reach' = the player's box grown by one tile, so standing next to
+        # a stand or post is close enough.
+        reach = self.player.rect.inflate(settings.TILE_SIZE, settings.TILE_SIZE)
+        if utility.type == "mirror":
+            for stand in self.area.mirror_stands:
+                if reach.colliderect(stand.rect) and not stand.has_mirror:
+                    stand.place_mirror()  # the laser beside it switches off
+                    return True
+        elif utility.type == "rope":
+            for post in self.area.rope_posts:
+                if reach.colliderect(post.rect) and not post.bridge_up:
+                    post.raise_bridge()
+                    return True
+        elif utility.type == "emp":
+            centre = pygame.Vector2(self.player.rect.center)
+            radius = settings.EMP_RADIUS * settings.TILE_SIZE
+            close = [robot for robot in self.robots_here()
+                     if robot.pos.distance_to(centre) <= radius]
+            for robot in close:
+                robot.stun()
+            return len(close) > 0  # don't waste it when no robot is near
+        return False
+
+    def robots_here(self):
+        return [robot for robot in self.level.robots if robot.area == self.area_name]
+
+    def check_traps(self):
+        """Lasers, the moat and robots. Any of them ends the loop.
+        Returns the reason as text, or None if you're safe."""
+        player_box = self.player.rect
+        area = self.area
+        for laser in area.laser_groups:
+            if laser.touches(player_box):
+                return "Zapped by a laser!"
+        if in_moat(player_box.center, area.moat, area.rope_posts):
+            return "You fell into the poisonous moat!"
+        for robot in self.robots_here():
+            if robot.touches(player_box) or robot.sees(player_box, area.walls):
+                return "A police robot spotted you!"
+        return None
 
     def use_portal(self):
         """Travel to the other area when the player stands on a portal."""
@@ -310,6 +419,9 @@ class LevelScene:
     def clear_level(self):
         """The level's sub-part is built: record it, save, and find what's next."""
         was_current = (self.level.id == self.progress.current_level)
+        # Utilities used in the loop that cleared the level are gone for good.
+        self.progress.utilities = [uid for uid in self.progress.utilities
+                                   if uid not in self.used_this_loop]
         self.progress.clear_level(self.level.id)
         # Save at once, so a cleared level can never be lost.
         self.progress.save(settings.SAVE_PATH)
@@ -374,6 +486,8 @@ class LevelScene:
         elif self.state == LevelScene.PLAYING and event.key == pygame.K_q:
             self.drop_item()
         elif self.state == LevelScene.PLAYING and event.key == pygame.K_c:
+            self.use_utility()
+        elif self.state == LevelScene.PLAYING and event.key == pygame.K_x:
             # Skip to the race: the time until the race slot is lost.
             if self.level.track is None:
                 self.show_message("There's no race in this level")
@@ -413,7 +527,24 @@ class LevelScene:
             machine_here = level.machine if self.area_name == level.machine_area else None
             update_parts(self.player, parts_here, machine_here)
 
-            if level.machine.is_complete():
+            # Utilities: picking one up makes it yours for good, so save.
+            utilities_here = [u for u in level.utilities if u.area == self.area_name]
+            for utility in update_utilities(self.player, utilities_here):
+                if utility.id not in self.progress.utilities:
+                    self.progress.utilities.append(utility.id)
+                    self.progress.save(settings.SAVE_PATH)
+                self.show_message(f"Picked up the {utility.name}  (C: use)")
+
+            # Traps: robots patrol, bridges count down; then has anything got you?
+            for robot in level.robots:
+                robot.update(dt)
+            for post in self.area.rope_posts:
+                post.update(dt)
+            caught = self.check_traps()
+
+            if caught:
+                self.reset_loop(reason=caught)
+            elif level.machine.is_complete():
                 self.clear_level()
             # Count down; update() returns True on the frame time runs out.
             elif self.time_loop.update(dt):
@@ -449,6 +580,10 @@ class LevelScene:
         for part in level.parts:
             if part.area == self.area_name:
                 part.draw(screen, camera)
+        self.draw_traps(screen)
+        for utility in level.utilities:
+            if utility.area == self.area_name:
+                utility.draw(screen, camera)
         player.draw(screen, camera)
         # Show what's in the bag as a row of small squares above the player.
         items = player.bag.items
@@ -469,6 +604,24 @@ class LevelScene:
             message = self.game.fonts["medium"].render(self.message_text, True, self.message_colour)
             centre = (settings.SCREEN_WIDTH // 2, settings.SCREEN_HEIGHT // 2 - 100)
             screen.blit(message, message.get_rect(center=centre))
+
+    def draw_traps(self, screen):
+        camera, area = self.camera, self.area
+        for post in area.rope_posts:
+            post.draw(screen, camera)
+        for laser in area.laser_groups:
+            laser.draw(screen, camera, self.elapsed)
+        for stand in area.mirror_stands:
+            stand.draw(screen, camera)
+        robots = self.robots_here()
+        if robots:
+            # View cones go on one see-through layer, drawn under the robots.
+            overlay = pygame.Surface((settings.SCREEN_WIDTH, settings.SCREEN_HEIGHT), pygame.SRCALPHA)
+            for robot in robots:
+                robot.draw_view(overlay, camera)
+            screen.blit(overlay, (0, 0))
+            for robot in robots:
+                robot.draw(screen, camera)
 
     def draw_portal_glow(self, screen, portal_rect):
         # math.sin swings smoothly between -1 and 1; turn that into 0..1
@@ -502,8 +655,13 @@ class LevelScene:
             name += " - " + self.area_name.replace("_", " ").capitalize()
         level_text = fonts["small"].render(name, True, settings.TEXT)
         screen.blit(level_text, (16, 36))
+        hints = []
+        if any(item.kind == "utility" for item in self.player.bag.items):
+            hints.append("C: use utility")
         if self.can_race():
-            hint = fonts["small"].render("C: race now", True, settings.DIM_TEXT)
+            hints.append("X: race now")
+        if hints:
+            hint = fonts["small"].render("   ".join(hints), True, settings.DIM_TEXT)
             screen.blit(hint, (level_text.get_width() + 32, 36))
 
         # Right: the bag's slots, the parts counter beside them, and below,

@@ -27,8 +27,8 @@ D:\Code_projects\Py\python\myvir\Scripts\Activate.ps1
 python main.py
 ```
 
-Keys in a level: WASD/arrows move, Q drop item, C skip to the race, Y/N answer "Race?",
-R race from the "cleared" screen, F5 save, Esc menu.
+Keys in a level: WASD/arrows move, Q drop item, C use a utility, X skip to the race,
+Y/N answer "Race?", R race from the "cleared" screen, F5 save, Esc menu.
 On the track: WASD drive, Space drift, Shift use weapon, Tab tuning panel, Esc give up, Enter leave results.
 Debug keys: R reset loop, B +1 bag slot.
 
@@ -38,7 +38,9 @@ Debug keys: R reset loop, B +1 bag slot.
 |---|---|
 | `main.py` | Window, `Game` object (fonts, progress, current scene), the game loop |
 | `scenes.py` | `MenuScene` and `LevelScene` (timer, `reset_loop()`, portals, parts, HUD) |
-| `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, each level's `track` (null = no race) and `loop_cap`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
+| `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, trap tiles (`l` laser, `o` mirror stand, `~` moat, `r` rope post), `robots` and `utilities`, each level's `track` (null = no race) and `loop_cap`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
+| `traps.py` | Prison traps: `LaserGroup` + `MirrorStand`, the moat + `RopePost` bridges, `PoliceBot` (patrol route, 4-tile 60-degree view cone, line of sight, EMP stun) |
+| `utilities.py` | `Utility` bag item: owned for good once picked up (in `Progress.utilities`), back in the bag every loop, single-use per loop |
 | `levels/` | Level files, `areas/` maps, and `tiles.json` (the tile legend: symbol -> solid, colour, image) |
 | `player.py` | Movement with `dt`, axis-by-axis wall collision, `teleport()` |
 | `bag.py` | Limited-slot inventory; items have `kind` and `persistent` |
@@ -67,8 +69,13 @@ spin + 60%/2 s, hard bump 20%/1 s), 4 hits each within 3 s (mine = 2) break it t
 speed; your repairs need scrap/fuel (later step), a broken rival is repaired 50% of the time).
 Race rules: no race in the Prison (races start at the Research Facility); a bonus only
 counts on the first visit to a level (replays are practice).
-Next: Step 13 (utilities), to be discussed together with the levels after the Research
-Facility and each level's town puzzles. Later: repairs/fuel/salvage, traps, NPCs. See the design doc.
+Step 13 done: the Prison redesigned (40 x 24) with traps and utilities: a laser corridor
+(mirror shard on the stand switches the laser off for the loop), a poisonous moat (bedsheet
+rope = 5 s bridge), 2 police robots (EMP from the charging station stuns robots within
+3 tiles for 5 s). Any trap or being seen resets the loop. Owned utilities start each loop
+in the bag (this level's only; locker later); used in the clearing loop = gone for good.
+Next: to be decided with the owner (town movement: sneak/dash; NPCs; the language puzzles;
+levels after the Research Facility). Later: repairs/fuel/salvage. See the design doc.
 
 ## Conventions
 

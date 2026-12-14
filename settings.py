@@ -76,8 +76,8 @@ MINE_SHAKE_IMPACT = 400     # ...or hit a mine (same scale as barrier hits)
 # --- Rival AI (Step 11). Same car settings as yours; these are how it DRIVES. ---
 RIVAL_WAYPOINT_REACH = 3    # tiles: this close to a waypoint, it aims for the next one
 RIVAL_STEER_DEADZONE = 8    # degrees: smaller errors than this aren't corrected (no wobbling)
-RIVAL_BRAKE_ANGLE = 50      # degrees: brake for corners sharper than this...
-RIVAL_BRAKE_SPEED = 220     # ...when going faster than this
+RIVAL_BRAKE_ANGLE = 30     # degrees: brake for corners sharper than this...
+RIVAL_BRAKE_SPEED = 150    # ...when going faster than this
 RUBBER_BAND_DISTANCE = 6    # tiles: within this distance of you, the rival flips a coin...
 RUBBER_BAND_CHANGE = 0.15   # ...and drives 15% faster or slower until it's further away
 RIVAL_AIM_ANGLE = 10        # degrees: it shoots when you're this close to straight ahead...
@@ -86,6 +86,17 @@ RIVAL_MINE_ANGLE = 30       # degrees: it drops a mine when you're this close to
 RIVAL_MINE_RANGE = 6        # ...and within this many tiles
 RIVAL_REPAIR_CHANCE = 0.5   # when a rival breaks, the chance it gets repaired...
 RIVAL_REPAIR_TIME = 3.0     # ...after this many seconds
+
+# --- Prison traps and utilities (Step 13) ---
+LASER_WIDTH = 4             # pixels: how thick a laser beam is (only the beam itself hurts)
+ROBOT_SIZE = 22             # pixels
+ROBOT_SPEED = 70            # pixels per second along its patrol route
+ROBOT_VIEW_RANGE = 4        # tiles: how far a police robot sees...
+ROBOT_VIEW_ANGLE = 60       # ...in a cone this many degrees wide
+EMP_RADIUS = 3              # tiles: the EMP stuns every robot this close to you...
+EMP_STUN_TIME = 5.0         # ...for this many seconds
+ROPE_BRIDGE_TIME = 5.0      # seconds a rope bridge lasts over the moat
+UTILITY_SIZE = 14           # pixels
 
 # --- Time loop ---
 WARNING_TIME = 10         # the timer turns red at or below this many seconds
@@ -154,3 +165,10 @@ CRATE = (150, 110, 60)         # mystery weapon crates
 BULLET = (255, 230, 140)
 MINE = (40, 38, 36)
 MINE_LIGHT = (225, 60, 50)     # the blinking light on a mine
+LASER = (255, 70, 80)          # laser beams...
+LASER_GLOW = (120, 25, 35)     # ...and the glow around them
+ROBOT = (90, 120, 175)         # police robots
+ROBOT_STUNNED = (75, 75, 85)
+VIEW_CONE = (255, 230, 120, 50)  # a robot's view: the 4th number is see-through-ness (0-255)
+BRIDGE = (150, 105, 60)        # rope bridge planks
+MIRROR = (200, 230, 255)       # a mirror shard on its stand

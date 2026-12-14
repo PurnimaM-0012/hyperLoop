@@ -11,6 +11,9 @@
 #         (on a race TRACK the digits are checkpoints instead, see Track)
 # The tile 'P' (portal) links the two areas of a two-area level.
 # On a track, '=' tiles are the start/finish line.
+# Traps (Step 13, see traps.py): 'l' laser beam, 'o' mirror stand,
+# '~' poisonous moat, 'r' rope post. Police robots and utilities are listed
+# in the level file ("robots" and "utilities"), not drawn on the map.
 #
 # Two level-file layouts are allowed:
 #   one area:   {"name": ..., "parts": {...}, "map": [rows...]}
@@ -25,10 +28,13 @@ import pygame
 
 import settings
 from machine import Machine, Part
+from traps import MirrorStand, PoliceBot, RopePost, group_lasers, laser_next_to
+from utilities import Utility
 
 FLOOR_UNDER_OBJECTS = "."
 PORTAL = "P"
 FINISH_LINE = "="
+LASER, MIRROR_STAND, MOAT, ROPE_POST = "l", "o", "~", "r"
 
 
 def level_path(level_id):
@@ -163,6 +169,9 @@ class Area:
         # The "speed" of every tile, row by row, so cars can ask how fast
         # they're allowed to go where they are (grass is slower than road).
         self.speed_grid = []
+        # Trap tiles, as (column, row), sorted out after the map is read.
+        laser_tiles, stand_tiles, post_tiles = [], [], []
+        self.moat = set()        # a set makes "is this tile in the moat?" instant
 
         # The map never changes while playing, so we draw it ONCE onto this
         # surface and just copy that picture every frame.
@@ -192,6 +201,14 @@ class Area:
                     self.portal = tile_rect
                 elif symbol == FINISH_LINE:
                     self.finish_tiles.append(tile_rect)
+                elif symbol == LASER:
+                    laser_tiles.append((column, row))
+                elif symbol == MIRROR_STAND:
+                    stand_tiles.append((column, row))
+                elif symbol == MOAT:
+                    self.moat.add((column, row))
+                elif symbol == ROPE_POST:
+                    post_tiles.append((column, row))
 
                 if tile_symbol not in tile_types:
                     raise ValueError(f"{where}: unknown symbol '{symbol}'. "
@@ -205,6 +222,32 @@ class Area:
                 if tile["solid"]:
                     self.walls.append(tile_rect)
                 self.speed_grid[row].append(tile["speed"])
+
+        # --- Traps (Step 13) ---
+        # Laser tiles that touch form one beam; each mirror stand belongs to
+        # the beam beside it, and each rope post bridges the moat beside it.
+        self.laser_groups = group_lasers(laser_tiles)
+        self.mirror_stands = []
+        for col, row in stand_tiles:
+            laser = laser_next_to(col, row, self.laser_groups)
+            if laser is None:
+                raise ValueError(f"{source}: the mirror stand at column {col + 1}, "
+                                 f"row {row + 1} has no laser next to it")
+            self.mirror_stands.append(MirrorStand(pygame.Rect(col * size, row * size, size, size), laser))
+        self.rope_posts = []
+        for col, row in post_tiles:
+            post = RopePost(col, row, self.moat)
+            if not post.bridge:
+                raise ValueError(f"{source}: the rope post at column {col + 1}, "
+                                 f"row {row + 1} isn't beside the moat")
+            self.rope_posts.append(post)
+
+    def reset_traps(self):
+        """New loop: lasers back on, mirrors and bridges gone."""
+        for group in self.laser_groups:
+            group.reset()
+        for thing in self.mirror_stands + self.rope_posts:
+            thing.reset()
 
     def speed_at(self, point):
         """The speed multiplier of the tile under a world point (1 = normal)."""
@@ -294,6 +337,23 @@ class Level:
             self.portal_links = {first.name: second.name, second.name: first.name}
         elif len(self.areas) > 2:
             raise ValueError(f"{source}: levels with more than 2 areas aren't supported yet")
+
+        # --- Police robots and utilities (Step 13), listed in the level file.
+        # Positions are [column, row] tiles; "area" is only needed in a
+        # level with several areas (it defaults to the start area).
+        self.robots = []
+        for info in data.get("robots", []):
+            area = info.get("area", self.start_area)
+            self.robots.append(PoliceBot(info["route"], area))
+        self.utilities = []
+        for info in data.get("utilities", []):
+            area = info.get("area", self.start_area)
+            col, row = info["tile"]
+            here = pygame.Rect(col * settings.TILE_SIZE, row * settings.TILE_SIZE,
+                               settings.TILE_SIZE, settings.TILE_SIZE)
+            self.utilities.append(Utility(f"{level_id}:{info['type']}", info["type"], info["name"],
+                                          tuple(info["colour"]),
+                                          centred_in(here, settings.UTILITY_SIZE), area))
 
     def portal_arrival(self, area_name):
         """Where the player lands when arriving in an area through its portal."""
