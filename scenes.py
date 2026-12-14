@@ -671,7 +671,7 @@ class LevelScene:
                 utility.draw(screen, camera)
         player.draw(screen, camera)
         if self.state == LevelScene.INTRO:
-            self.intro.draw(screen, camera, self.game.fonts)
+            self.intro.draw(screen, camera, self.game.fonts, self.elapsed)
         # Show what's in the bag as a row of small squares above the player.
         items = player.bag.items
         if items:

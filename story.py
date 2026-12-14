@@ -51,6 +51,11 @@ class Intro:
         self.lines = data["lines"]
         self.start = tile_centre(*data["npc_tile"])
         self.flee_to = tile_centre(*data["flee_to"])
+        # Optional: a police bot's light glowing in the distance, from the
+        # line where the NPC spots it ("bot_light": {"tile": [c, r], "from_line": n}).
+        light = data.get("bot_light")
+        self.bot_light = tile_centre(*light["tile"]) if light else None
+        self.bot_light_line = light["from_line"] if light else 0
         self.reset()
 
     def reset(self):
@@ -80,9 +85,23 @@ class Intro:
         else:
             self.npc += to_exit.normalize() * step
 
-    def draw(self, screen, camera, fonts):
+    def draw_bot_light(self, screen, camera, elapsed):
+        """A red police-bot light, far off in a doorway: a pulsing glow
+        around a bright dot. Only the light shows, not the robot."""
+        centre = camera.to_screen(pygame.Rect(self.bot_light, (0, 0))).topleft
+        pulse = (math.sin(elapsed * 8) + 1) / 2  # 0..1, a few times a second
+        radius = int(14 + pulse * 8)
+        glow = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+        pygame.draw.circle(glow, (*settings.LASER, 70), (radius, radius), radius)
+        screen.blit(glow, (centre[0] - radius, centre[1] - radius))
+        pygame.draw.circle(screen, settings.LASER, centre, 3)
+
+    def draw(self, screen, camera, fonts, elapsed=0.0):
         if self.state == Intro.DONE:
             return
+        spotted = self.state == Intro.FLEEING or self.line >= self.bot_light_line
+        if self.bot_light is not None and spotted:
+            self.draw_bot_light(screen, camera, elapsed)
         body = pygame.Rect(0, 0, settings.PLAYER_SIZE, settings.PLAYER_SIZE)
         body.center = (round(self.npc.x), round(self.npc.y))
         pygame.draw.rect(screen, settings.PRISONER, camera.to_screen(body))
