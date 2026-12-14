@@ -100,7 +100,7 @@ UTILITY_SIZE = 14           # pixels
 
 # --- Start sequence and keypad (Step 14) ---
 NPC_SPEED = 220             # pixels per second: how fast the prisoner runs off
-KEYPAD_TRIES = 3            # wrong codes allowed before the police bots ambush you
+PUZZLE_TRIES = 3            # wrong answers at a lock (keypad, mix, lens) before the loop resets
 
 # --- Time loop ---
 WARNING_TIME = 10         # the timer turns red at or below this many seconds
@@ -181,3 +181,5 @@ DOOR = (95, 85, 75)            # a locked door
 KEYPAD_KEY = (60, 58, 56)      # keypad keys
 FINGERPRINT = (120, 115, 105)  # smudges on the keys that are in the code
 HINT_DRAWING = (215, 200, 160) # drawings scratched on walls
+SAMPLE_JAR = (150, 110, 170)   # sample jars on the optical bench
+TERMINAL = (30, 50, 45)        # a lab computer screen

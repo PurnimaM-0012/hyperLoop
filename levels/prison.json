@@ -12,12 +12,14 @@
   "utilities": [
     {"type": "mirror", "name": "Mirror shard", "colour": [200, 230, 255], "tile": [13, 3]},
     {"type": "rope", "name": "Bedsheet rope", "colour": [235, 225, 200], "tile": [24, 3]},
-    {"type": "emp", "name": "EMP (robot power cell)", "colour": [120, 200, 255], "tile": [35, 3]},
-    {"id": "dead_robot_cell", "type": "emp", "name": "Power cell (dead robot)", "colour": [150, 230, 255],
-     "tile": [4, 21], "on_wreck": true, "carries_over": true}
+    {"type": "emp", "name": "EMP (robot power cell)", "colour": [120, 200, 255], "tile": [35, 3]}
   ],
-  "_keypad": "The armoury door (D on the map). Smudged keys are in the code; the order and the number come from the wall drawing and the intro.",
-  "keypad": {"password": "SUN7", "smudged": "SUN"},
+  "_locks": "Each lock: its door tiles (D on the map) and the puzzle that opens them (see puzzles.py).",
+  "locks": [
+    {"door": [[2, 10], [3, 10]],
+     "puzzle": {"type": "code", "title": "Armoury keypad", "password": "SUN7", "smudged": "SUN",
+                "wrong_message": "Wrong code.", "fail_reason": "Ambushed by police bots!"}}
+  ],
   "hints": [
     {"tile": [18, 2], "picture": "sun", "text": "They named their machine after this."}
   ],

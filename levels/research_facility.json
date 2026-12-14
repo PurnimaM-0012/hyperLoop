@@ -32,5 +32,206 @@
         245
       ]
     }
-  }
+  },
+  "locks": [
+    {
+      "area": "facility",
+      "door": [
+        [
+          42,
+          12
+        ]
+      ],
+      "open_message": "The pump vault unlocks",
+      "puzzle": {
+        "type": "code",
+        "title": "Pump vault",
+        "password": "104",
+        "wrong_message": "Wrong code.",
+        "fail_reason": "Security lockdown!"
+      }
+    },
+    {
+      "area": "facility",
+      "door": [
+        [
+          6,
+          18
+        ]
+      ],
+      "open_message": "The sensor lights up. The door opens",
+      "puzzle": {
+        "type": "lens",
+        "title": "Optical bench",
+        "size": [
+          8,
+          6
+        ],
+        "source": [
+          0,
+          1
+        ],
+        "direction": [
+          1,
+          0
+        ],
+        "sensor": [
+          7,
+          4
+        ],
+        "mirrors": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            5,
+            5
+          ]
+        ],
+        "start": [
+          "/",
+          "/",
+          "/",
+          "/"
+        ],
+        "jars": [
+          [
+            4,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            0
+          ]
+        ],
+        "wrong_message": "The beam scorches a sample.",
+        "fail_reason": "The fire alarm goes off!"
+      }
+    },
+    {
+      "area": "facility",
+      "door": [
+        [
+          30,
+          18
+        ],
+        [
+          40,
+          18
+        ]
+      ],
+      "open_message": "The chamber cools. The doors open",
+      "puzzle": {
+        "type": "mix",
+        "title": "Cryo coolant mixer",
+        "tanks": [
+          {
+            "name": "Red",
+            "colour": [
+              210,
+              70,
+              60
+            ]
+          },
+          {
+            "name": "Blue",
+            "colour": [
+              70,
+              120,
+              220
+            ]
+          },
+          {
+            "name": "Green",
+            "colour": [
+              80,
+              190,
+              90
+            ]
+          }
+        ],
+        "most": 5,
+        "answer": [
+          2,
+          4,
+          3
+        ],
+        "wrong_message": "It boils over!",
+        "fail_reason": "Toxic cloud! The lab seals itself."
+      }
+    }
+  ],
+  "terminals": [
+    {
+      "area": "facility",
+      "tile": [
+        30,
+        2
+      ],
+      "title": "Subject files",
+      "pages": [
+        [
+          "PROJECT HELIOS - TEST SUBJECTS",
+          "",
+          "Subjects were moved here from the prison at night.",
+          "Each was exposed to the field once. Results on page 3.",
+          "",
+          "Supervising scientist: (signature scratched out)"
+        ],
+        [
+          "Subject 305     age 19     exposed on day 9",
+          "Subject 104     age 52     exposed on day 4",
+          "Subject 388     age 41     exposed on day 12",
+          "Subject 217     age 34     exposed on day 6"
+        ],
+        [
+          "RESULTS MEMO",
+          "",
+          "Only the first subject exposed survived.",
+          "Every subject after the first was lost.",
+          "",
+          "The pump vault opens to the survivor's number."
+        ]
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "area": "facility",
+      "tile": [
+        39,
+        17
+      ],
+      "picture": "flask",
+      "title": "Written on a whiteboard:",
+      "text": "CRYO COOLANT\nTwice as much BLUE as RED.\nOne less GREEN than BLUE.\nNine parts in all."
+    },
+    {
+      "area": "facility",
+      "tile": [
+        8,
+        17
+      ],
+      "picture": "light",
+      "title": "An optics diagram on the wall:",
+      "text": "Light turns at every mirror.\nTrace its path before you fire: a wasted beam scorches the samples."
+    }
+  ]
 }

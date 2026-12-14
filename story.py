@@ -1,11 +1,11 @@
 # story.py
 # Story pieces that live in a level (Step 14):
 #   Intro     the start sequence: an NPC wakes you, talks, then runs off
-#   Keypad    a locked door's code panel: fingerprints, 3 tries, then an ambush
 #   draw_hint a drawing scratched on a wall, with its inscription
 #
 # The words, the password and positions all come from the level file
-# ("intro", "keypad", "hints"), so they can change without touching code.
+# ("intro", "hints"), so they can change without touching code.
+# Locked doors and their puzzles (the keypad too) are in puzzles.py.
 # Everything here is LOOP state: each new loop starts them fresh.
 
 import math
@@ -23,7 +23,9 @@ def tile_centre(col, row):
 
 def draw_text_box(screen, fonts, lines, title=None):
     """A box along the bottom of the screen for dialogue and inscriptions."""
-    box = pygame.Rect(40, settings.SCREEN_HEIGHT - 150, settings.SCREEN_WIDTH - 80, 120)
+    # Tall enough for the title and every line, sitting on the bottom edge.
+    height = 28 + (28 if title else 0) + 26 * len(lines)
+    box = pygame.Rect(40, settings.SCREEN_HEIGHT - 30 - height, settings.SCREEN_WIDTH - 80, height)
     pygame.draw.rect(screen, settings.HUD_BAR, box, border_radius=8)
     pygame.draw.rect(screen, settings.DIM_TEXT, box, width=2, border_radius=8)
     y = box.top + 14
@@ -113,100 +115,27 @@ class Intro:
                           title=self.speaker)
 
 
-# ---------------- the keypad ----------------
-
-KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-
-
-class Keypad:
-    """The code panel on a locked door. Some keys are smudged with
-    fingerprints: they're in the code, but the smudges don't tell you the order.
-    Three wrong codes and the police robots ambush you (the loop resets)."""
-
-    def __init__(self, data):
-        self.password = data["password"].upper()
-        self.smudged = data["smudged"].upper()
-        self.reset()
-
-    def reset(self):
-        self.typed = ""
-        self.tries_left = settings.KEYPAD_TRIES
-        self.message = ""
-
-    def handle_event(self, event):
-        """Returns "close", "correct", "ambush" or None."""
-        if event.key == pygame.K_ESCAPE:
-            return "close"
-        if event.key == pygame.K_BACKSPACE:
-            self.typed = self.typed[:-1]
-        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-            if not self.typed:
-                return None
-            if self.typed == self.password:
-                return "correct"
-            self.tries_left -= 1
-            self.typed = ""
-            if self.tries_left == 0:
-                return "ambush"
-            self.message = f"Wrong code. {self.tries_left} tr{'y' if self.tries_left == 1 else 'ies'} left."
-        elif event.unicode and event.unicode.upper() in KEYS and len(self.typed) < len(self.password):
-            # event.unicode is the character the key typed, like "s" or "7".
-            self.typed += event.unicode.upper()
-            self.message = ""
-        return None
-
-    def draw(self, screen, fonts):
-        panel = pygame.Rect(0, 0, 520, 380)
-        panel.center = (settings.SCREEN_WIDTH // 2, settings.SCREEN_HEIGHT // 2 + 20)
-        pygame.draw.rect(screen, settings.HUD_BAR, panel, border_radius=10)
-        pygame.draw.rect(screen, settings.DIM_TEXT, panel, width=2, border_radius=10)
-        title = fonts["medium"].render("Door keypad", True, settings.TEXT)
-        screen.blit(title, title.get_rect(midtop=(panel.centerx, panel.top + 12)))
-
-        # The code so far: one box per character of the password.
-        size, gap = 40, 10
-        count = len(self.password)
-        left = panel.centerx - (count * size + (count - 1) * gap) // 2
-        for i in range(count):
-            box = pygame.Rect(left + i * (size + gap), panel.top + 56, size, size)
-            pygame.draw.rect(screen, settings.DIM_TEXT, box, width=2)
-            if i < len(self.typed):
-                char = fonts["medium"].render(self.typed[i], True, settings.HIGHLIGHT)
-                screen.blit(char, char.get_rect(center=box.center))
-
-        # The keys, 9 to a row. Smudged ones carry grey fingerprint blobs.
-        key_size, key_gap, per_row = 40, 8, 9
-        grid_left = panel.centerx - (per_row * key_size + (per_row - 1) * key_gap) // 2
-        for i, char in enumerate(KEYS):
-            col, row = i % per_row, i // per_row
-            key = pygame.Rect(grid_left + col * (key_size + key_gap),
-                              panel.top + 116 + row * (key_size + key_gap), key_size, key_size)
-            pygame.draw.rect(screen, settings.KEYPAD_KEY, key, border_radius=4)
-            if char in self.smudged:
-                for dx, dy in ((-6, -4), (5, 3), (-2, 7)):
-                    pygame.draw.circle(screen, settings.FINGERPRINT, (key.centerx + dx, key.centery + dy), 7)
-            label = fonts["small"].render(char, True, settings.TEXT)
-            screen.blit(label, label.get_rect(center=key.center))
-
-        info = self.message or f"{self.tries_left} tries before the alarm"
-        colour = settings.TIMER_WARNING if self.message else settings.DIM_TEXT
-        line = fonts["small"].render(info, True, colour)
-        screen.blit(line, line.get_rect(midbottom=(panel.centerx, panel.bottom - 34)))
-        keys = fonts["small"].render("Type the code   Enter: try   Backspace: delete   Esc: step back",
-                                     True, settings.DIM_TEXT)
-        screen.blit(keys, keys.get_rect(midbottom=(panel.centerx, panel.bottom - 10)))
-
-
 # ---------------- drawings on walls ----------------
 
 def draw_hint_picture(screen, camera, hint, elapsed):
-    """The inmate's drawing, scratched where the hint is. Only "sun" exists so far."""
-    centre = camera.to_screen(pygame.Rect(tile_centre(*hint["tile"]), (0, 0))).topleft
-    if hint.get("picture") == "sun":
-        pygame.draw.circle(screen, settings.HINT_DRAWING, centre, 7, width=2)
+    """A drawing where the hint is: "sun" (the Prison), "flask" (a chemistry
+    whiteboard) or "light" (an optics diagram)."""
+    centre = pygame.Vector2(camera.to_screen(pygame.Rect(tile_centre(*hint["tile"]), (0, 0))).topleft)
+    picture = hint.get("picture")
+    colour = settings.HINT_DRAWING
+    if picture == "sun":
+        pygame.draw.circle(screen, colour, centre, 7, width=2)
         for i in range(8):  # eight rays
             direction = pygame.Vector2(1, 0).rotate(i * 45)
-            pygame.draw.line(screen, settings.HINT_DRAWING, centre + direction * 10, centre + direction * 14, 2)
+            pygame.draw.line(screen, colour, centre + direction * 10, centre + direction * 14, 2)
+    elif picture == "flask":
+        pygame.draw.polygon(screen, colour, [centre + (-3, -10), centre + (3, -10), centre + (3, -3),
+                                             centre + (9, 9), centre + (-9, 9), centre + (-3, -3)], 2)
+    elif picture == "light":
+        # A beam bending off a mirror.
+        pygame.draw.line(screen, colour, centre + (-12, 6), centre + (0, 6), 2)
+        pygame.draw.line(screen, colour, centre + (-4, 10), centre + (4, 2), 3)
+        pygame.draw.line(screen, colour, centre + (0, 6), centre + (0, -10), 2)
     # A faint pulse so players notice there's something to read.
     if math.sin(elapsed * 3) > 0.6:
         pygame.draw.circle(screen, settings.HINT_DRAWING, centre, 18, width=1)

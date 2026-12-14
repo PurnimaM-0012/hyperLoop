@@ -23,7 +23,7 @@ from rival import RivalDriver
 from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
 from level import load_owned_utility
-from story import Intro, Keypad, draw_hint_picture, draw_text_box, hint_near
+from story import Intro, draw_hint_picture, draw_text_box, hint_near
 from traps import in_moat
 from utilities import Utility
 
@@ -150,7 +150,7 @@ class MenuScene:
 #  PLAYING A LEVEL
 # =====================================================================
 
-def solid_rects(level, area_name, doors_open=False):
+def solid_rects(level, area_name, closed_doors=()):
     """Everything the player can't walk through in this area right now.
 
     Parts lying on the ground are solid, just like walls. Once picked up or
@@ -162,8 +162,7 @@ def solid_rects(level, area_name, doors_open=False):
     ground_parts = [part.rect for part in level.parts
                     if part.area == area_name and part.state == Part.ON_GROUND
                     and not part.just_dropped]
-    closed_doors = [] if doors_open else area.door_tiles
-    return area.walls + ground_parts + closed_doors
+    return area.walls + ground_parts + list(closed_doors)
 
 
 def update_parts(player, parts, machine):
@@ -230,7 +229,7 @@ class LevelScene:
     RACE_PROMPT = "race_prompt"  # "Race? Y / N" is on screen; the timer is paused
     CLEARED = "cleared"
     INTRO = "intro"              # the start sequence; the timer waits
-    KEYPAD = "keypad"            # typing a door code; the timer keeps running
+    PUZZLE = "puzzle"            # at a lock's puzzle or a terminal; the timer keeps running
 
     def __init__(self, game, level_id):
         self.game = game
@@ -274,11 +273,12 @@ class LevelScene:
         self.carried_over = {}
         self.setup_utilities()
 
-        # Step 14: the start sequence, the door keypad (LOOP state: the door
-        # locks again and the tries come back every loop).
+        # The start sequence (Step 14). Locks and terminals live in the
+        # level (LOOP state: doors lock again every loop). 'active' is the
+        # puzzle or terminal on screen while in the PUZZLE state.
         self.intro = Intro(self.level.intro) if self.level.intro else None
-        self.keypad = Keypad(self.level.keypad) if self.level.keypad else None
-        self.door_open = False
+        self.active = None
+        self.active_lock = None
         if self.intro:
             self.state = LevelScene.INTRO
 
@@ -329,9 +329,11 @@ class LevelScene:
             robot.reset()
         self.used_this_loop = set()
         self.setup_utilities()
-        self.door_open = False
-        if self.keypad:
-            self.keypad.reset()
+        for lock in self.level.locks:
+            lock.reset()      # locked again, tries back
+        for terminal in self.level.terminals:
+            terminal.reset()
+        self.active = self.active_lock = None
         if self.intro:
             # Every loop starts the same way: the prisoner wakes you.
             self.intro.reset()
@@ -374,12 +376,28 @@ class LevelScene:
         others = [u for u in self.carried_over.values() if u is not None and u.carries_over]
         return self.level.utilities + others
 
-    def near_locked_door(self):
-        """True if the player is next to a locked door that has a keypad."""
-        if self.keypad is None or self.door_open:
-            return False
+    def closed_doors(self):
+        """The door tiles of every lock in this area that's still locked."""
+        return [door for lock in self.level.locks
+                if lock.area == self.area_name and not lock.is_open for door in lock.doors]
+
+    def near_lock(self):
+        """The locked lock the player is standing next to, or None."""
         reach = self.player.rect.inflate(settings.TILE_SIZE, settings.TILE_SIZE)
-        return reach.collidelist(self.area.door_tiles) != -1
+        for lock in self.level.locks:
+            if lock.area == self.area_name and not lock.is_open and reach.collidelist(lock.doors) != -1:
+                return lock
+        return None
+
+    def near_terminal(self):
+        reach = self.player.rect.inflate(settings.TILE_SIZE, settings.TILE_SIZE)
+        for terminal in self.level.terminals:
+            if terminal.area == self.area_name and reach.colliderect(terminal.rect):
+                return terminal
+        return None
+
+    def hints_here(self):
+        return [hint for hint in self.level.hints if hint["area"] == self.area_name]
 
     def use_utility(self):
         """C: use a utility from the bag on whatever it works on here.
@@ -521,9 +539,9 @@ class LevelScene:
     def handle_event(self, event):
         if event.type != pygame.KEYDOWN:
             return
-        if event.key == pygame.K_ESCAPE and self.state != LevelScene.KEYPAD:
+        if event.key == pygame.K_ESCAPE and self.state != LevelScene.PUZZLE:
             self.game.scene = MenuScene(self.game)
-        elif event.key == pygame.K_F5 and self.state != LevelScene.KEYPAD:   # save progress
+        elif event.key == pygame.K_F5 and self.state != LevelScene.PUZZLE:   # save progress
             self.progress.save(settings.SAVE_PATH)
             self.show_message("Game saved")
         elif self.state == LevelScene.INTRO:
@@ -531,22 +549,28 @@ class LevelScene:
                 self.intro.next_line()
             elif event.key == pygame.K_SPACE:
                 self.intro.skip()
-        elif self.state == LevelScene.KEYPAD:
-            result = self.keypad.handle_event(event)
+        elif self.state == LevelScene.PUZZLE:
+            result = self.active.handle_event(event)
             if result == "close":
                 self.state = LevelScene.PLAYING
             elif result == "correct":
-                self.door_open = True
+                self.active_lock.is_open = True
                 self.state = LevelScene.PLAYING
-                self.show_message("The door unlocks", settings.WIN)
-            elif result == "ambush":
+                self.show_message(self.active_lock.open_message, settings.WIN)
+            elif result == "fail":
+                reason = self.active.fail_reason
                 self.state = LevelScene.PLAYING
-                self.reset_loop(reason="Ambushed by police bots!")
+                self.reset_loop(reason=reason)
         elif self.state == LevelScene.PLAYING and event.key == pygame.K_e:
-            if self.near_locked_door():
-                self.state = LevelScene.KEYPAD
+            lock, terminal = self.near_lock(), self.near_terminal()
+            if lock:
+                self.active, self.active_lock = lock.puzzle, lock
+                self.state = LevelScene.PUZZLE
+            elif terminal:
+                self.active, self.active_lock = terminal, None
+                self.state = LevelScene.PUZZLE
             else:
-                self.show_message("Nothing to open here")
+                self.show_message("Nothing to use here")
         elif self.state == LevelScene.RACE_PROMPT:
             if event.key == pygame.K_y:
                 self.start_race()
@@ -592,9 +616,9 @@ class LevelScene:
             self.intro.update(dt)
             if self.intro.done:
                 self.state = LevelScene.PLAYING
-        elif self.state in (LevelScene.PLAYING, LevelScene.KEYPAD):
+        elif self.state in (LevelScene.PLAYING, LevelScene.PUZZLE):
             level = self.level
-            # At the keypad you stand still, but the clock and robots don't wait.
+            # At a puzzle you stand still, but the clock and robots don't wait.
             if self.state == LevelScene.PLAYING:
                 self.move_and_collect(dt)
 
@@ -626,7 +650,7 @@ class LevelScene:
     def move_and_collect(self, dt):
         """Walk, use portals, pick things up and install parts."""
         level = self.level
-        self.player.update(dt, solid_rects(level, self.area_name, self.door_open))
+        self.player.update(dt, solid_rects(level, self.area_name, self.closed_doors()))
         self.use_portal()
 
         # Only the parts in this area can be picked up, and the machine
@@ -684,13 +708,13 @@ class LevelScene:
         # SCREEN things (they don't scroll): the HUD and the overlays.
         self.draw_hud(screen)
         if self.state == LevelScene.PLAYING:
-            hint = hint_near(player.rect, self.level.hints)
+            hint = hint_near(player.rect, self.hints_here())
             if hint:
-                draw_text_box(screen, self.game.fonts, [(hint["text"], settings.TEXT)],
-                              title="Scratched on the wall, next to a drawing:")
-        if self.state == LevelScene.KEYPAD:
+                draw_text_box(screen, self.game.fonts, [(line, settings.TEXT) for line in hint["text"].split("\n")],
+                              title=hint.get("title", "Scratched on the wall, next to a drawing:"))
+        if self.state == LevelScene.PUZZLE:
             darken(screen)
-            self.keypad.draw(screen, self.game.fonts)
+            self.active.draw(screen, self.game.fonts)
         elif self.state == LevelScene.RACE_PROMPT:
             self.draw_race_prompt(screen)
         elif self.state == LevelScene.CLEARED:
@@ -702,17 +726,13 @@ class LevelScene:
 
     def draw_doors_and_hints(self, screen):
         camera = self.camera
-        if not self.door_open:
-            for door in self.area.door_tiles:
-                box = camera.to_screen(door)
-                pygame.draw.rect(screen, settings.DOOR, box)
-                pygame.draw.rect(screen, settings.BACKGROUND, box, width=2)
-            if self.area.door_tiles and self.keypad:
-                # The keypad: a small panel with a red light, beside the door.
-                panel = camera.to_screen(self.area.door_tiles[-1]).inflate(-18, -14)
-                pygame.draw.rect(screen, settings.KEYPAD_KEY, panel)
-                pygame.draw.circle(screen, settings.LASER, panel.center, 2)
-        for hint in self.level.hints:
+        for lock in self.level.locks:
+            if lock.area == self.area_name:
+                lock.draw_on_map(screen, camera)
+        for terminal in self.level.terminals:
+            if terminal.area == self.area_name:
+                terminal.draw_on_map(screen, camera)
+        for hint in self.hints_here():
             draw_hint_picture(screen, camera, hint, self.elapsed)
 
     def draw_traps(self, screen):
@@ -766,8 +786,10 @@ class LevelScene:
         level_text = fonts["small"].render(name, True, settings.TEXT)
         screen.blit(level_text, (16, 36))
         hints = []
-        if self.near_locked_door():
-            hints.append("E: keypad")
+        if self.near_lock():
+            hints.append("E: unlock")
+        elif self.near_terminal():
+            hints.append("E: read")
         if any(item.kind == "utility" for item in self.player.bag.items):
             hints.append("C: use utility")
         if self.can_race():

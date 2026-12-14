@@ -14,9 +14,10 @@
 # Traps (Step 13, see traps.py): 'l' laser beam, 'o' mirror stand,
 # '~' poisonous moat, 'r' rope post. Police robots and utilities are listed
 # in the level file ("robots" and "utilities"), not drawn on the map.
-# 'D' is a locked door that opens with the level's keypad password (Step 14).
-# The level file can also hold "keypad", "hints" (drawings on walls) and
-# "intro" (the start sequence), see story.py.
+# 'D' is a locked door. The level file's "locks" say which puzzle opens
+# which door tiles (see puzzles.py); "terminals" are computers you can read.
+# The level file can also hold "hints" (drawings on walls) and "intro"
+# (the start sequence), see story.py.
 #
 # Two level-file layouts are allowed:
 #   one area:   {"name": ..., "parts": {...}, "map": [rows...]}
@@ -31,6 +32,7 @@ import pygame
 
 import settings
 from machine import Machine, Part
+from puzzles import Lock, Terminal
 from traps import MirrorStand, PoliceBot, RopePost, group_lasers, laser_next_to
 from utilities import Utility
 
@@ -383,12 +385,31 @@ class Level:
                                settings.TILE_SIZE, settings.TILE_SIZE)
             self.utilities.append(make_utility(level_id, info, centred_in(here, settings.UTILITY_SIZE), area))
 
-        # --- The start sequence, keypad and wall hints (Step 14), all optional.
+        # --- The start sequence and wall hints (Step 14), both optional.
         self.intro = data.get("intro")
-        self.keypad = data.get("keypad")
         self.hints = data.get("hints", [])
-        if self.keypad and not any(area.door_tiles for area in self.areas.values()):
-            raise ValueError(f"{source}: there's a \"keypad\" but no D (locked door) on the map")
+        for hint in self.hints:
+            hint.setdefault("area", self.start_area)
+
+        # --- Locked doors and their puzzles, and readable terminals (Step 15).
+        self.locks = []
+        for info in data.get("locks", []):
+            area = info.get("area", self.start_area)
+            try:
+                lock = Lock(info, area)
+            except ValueError as problem:
+                raise ValueError(f"{source}: {problem}")
+            for door in lock.doors:
+                if door not in self.areas[area].door_tiles:
+                    raise ValueError(f"{source}: lock door at column {door.x // settings.TILE_SIZE + 1}, "
+                                     f"row {door.y // settings.TILE_SIZE + 1} isn't a D on the '{area}' map")
+            self.locks.append(lock)
+        for area in self.areas.values():
+            locked = [door for lock in self.locks if lock.area == area.name for door in lock.doors]
+            if any(door not in locked for door in area.door_tiles):
+                raise ValueError(f"{source}: every D on the '{area.name}' map needs a lock in \"locks\"")
+        self.terminals = [Terminal(info, info.get("area", self.start_area))
+                          for info in data.get("terminals", [])]
 
     def portal_arrival(self, area_name):
         """Where the player lands when arriving in an area through its portal."""
