@@ -98,6 +98,10 @@ EMP_STUN_TIME = 5.0         # ...for this many seconds
 ROPE_BRIDGE_TIME = 5.0      # seconds a rope bridge lasts over the moat
 UTILITY_SIZE = 14           # pixels
 
+# --- Start sequence and keypad (Step 14) ---
+NPC_SPEED = 220             # pixels per second: how fast the prisoner runs off
+KEYPAD_TRIES = 3            # wrong codes allowed before the police bots ambush you
+
 # --- Time loop ---
 WARNING_TIME = 10         # the timer turns red at or below this many seconds
 MESSAGE_TIME = 1.5        # how long a short message stays on screen
@@ -172,3 +176,8 @@ ROBOT_STUNNED = (75, 75, 85)
 VIEW_CONE = (255, 230, 120, 50)  # a robot's view: the 4th number is see-through-ness (0-255)
 BRIDGE = (150, 105, 60)        # rope bridge planks
 MIRROR = (200, 230, 255)       # a mirror shard on its stand
+PRISONER = (170, 160, 120)     # the prisoner who wakes you
+DOOR = (95, 85, 75)            # a locked door
+KEYPAD_KEY = (60, 58, 56)      # keypad keys
+FINGERPRINT = (120, 115, 105)  # smudges on the keys that are in the code
+HINT_DRAWING = (215, 200, 160) # drawings scratched on walls

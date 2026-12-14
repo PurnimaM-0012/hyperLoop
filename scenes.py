@@ -22,6 +22,8 @@ from player import Player
 from rival import RivalDriver
 from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
+from level import load_owned_utility
+from story import Intro, Keypad, draw_hint_picture, draw_text_box, hint_near
 from traps import in_moat
 from utilities import Utility
 
@@ -148,7 +150,7 @@ class MenuScene:
 #  PLAYING A LEVEL
 # =====================================================================
 
-def solid_rects(level, area_name):
+def solid_rects(level, area_name, doors_open=False):
     """Everything the player can't walk through in this area right now.
 
     Parts lying on the ground are solid, just like walls. Once picked up or
@@ -160,7 +162,8 @@ def solid_rects(level, area_name):
     ground_parts = [part.rect for part in level.parts
                     if part.area == area_name and part.state == Part.ON_GROUND
                     and not part.just_dropped]
-    return area.walls + ground_parts
+    closed_doors = [] if doors_open else area.door_tiles
+    return area.walls + ground_parts + closed_doors
 
 
 def update_parts(player, parts, machine):
@@ -226,6 +229,8 @@ class LevelScene:
     PLAYING = "playing"
     RACE_PROMPT = "race_prompt"  # "Race? Y / N" is on screen; the timer is paused
     CLEARED = "cleared"
+    INTRO = "intro"              # the start sequence; the timer waits
+    KEYPAD = "keypad"            # typing a door code; the timer keeps running
 
     def __init__(self, game, level_id):
         self.game = game
@@ -264,7 +269,18 @@ class LevelScene:
         # Utilities used during THIS loop (their ids). If the loop resets
         # they come back; if you clear the level in this loop, they're gone.
         self.used_this_loop = set()
+        # Utilities you own from earlier levels that carry over (by id),
+        # loaded once from their level files.
+        self.carried_over = {}
         self.setup_utilities()
+
+        # Step 14: the start sequence, the door keypad (LOOP state: the door
+        # locks again and the tries come back every loop).
+        self.intro = Intro(self.level.intro) if self.level.intro else None
+        self.keypad = Keypad(self.level.keypad) if self.level.keypad else None
+        self.door_open = False
+        if self.intro:
+            self.state = LevelScene.INTRO
 
     # ---------------- helpers ----------------
 
@@ -313,6 +329,13 @@ class LevelScene:
             robot.reset()
         self.used_this_loop = set()
         self.setup_utilities()
+        self.door_open = False
+        if self.keypad:
+            self.keypad.reset()
+        if self.intro:
+            # Every loop starts the same way: the prisoner wakes you.
+            self.intro.reset()
+            self.state = LevelScene.INTRO
         if announce:
             self.show_message(reason or "The loop resets...", settings.TIMER_WARNING)
 
@@ -330,6 +353,33 @@ class LevelScene:
             if utility.id in self.progress.utilities and bag.has_room():
                 utility.state = Utility.CARRIED
                 bag.add(utility)
+        # Then owned utilities from OTHER levels that carry over (the power
+        # cell from the Prison's dead robot), if there's still room.
+        this_level = {utility.id for utility in self.level.utilities}
+        for utility_id in self.progress.utilities:
+            if utility_id in this_level:
+                continue
+            if utility_id not in self.carried_over:
+                self.carried_over[utility_id] = load_owned_utility(utility_id)
+            utility = self.carried_over[utility_id]
+            if utility is None or not utility.carries_over:
+                continue
+            utility.reset()
+            if bag.has_room():
+                utility.state = Utility.CARRIED
+                bag.add(utility)
+
+    def all_utilities(self):
+        """This level's utilities plus any carried in from earlier levels."""
+        others = [u for u in self.carried_over.values() if u is not None and u.carries_over]
+        return self.level.utilities + others
+
+    def near_locked_door(self):
+        """True if the player is next to a locked door that has a keypad."""
+        if self.keypad is None or self.door_open:
+            return False
+        reach = self.player.rect.inflate(settings.TILE_SIZE, settings.TILE_SIZE)
+        return reach.collidelist(self.area.door_tiles) != -1
 
     def use_utility(self):
         """C: use a utility from the bag on whatever it works on here.
@@ -471,11 +521,32 @@ class LevelScene:
     def handle_event(self, event):
         if event.type != pygame.KEYDOWN:
             return
-        if event.key == pygame.K_ESCAPE:
+        if event.key == pygame.K_ESCAPE and self.state != LevelScene.KEYPAD:
             self.game.scene = MenuScene(self.game)
-        elif event.key == pygame.K_F5:             # save progress
+        elif event.key == pygame.K_F5 and self.state != LevelScene.KEYPAD:   # save progress
             self.progress.save(settings.SAVE_PATH)
             self.show_message("Game saved")
+        elif self.state == LevelScene.INTRO:
+            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.intro.next_line()
+            elif event.key == pygame.K_SPACE:
+                self.intro.skip()
+        elif self.state == LevelScene.KEYPAD:
+            result = self.keypad.handle_event(event)
+            if result == "close":
+                self.state = LevelScene.PLAYING
+            elif result == "correct":
+                self.door_open = True
+                self.state = LevelScene.PLAYING
+                self.show_message("The door unlocks", settings.WIN)
+            elif result == "ambush":
+                self.state = LevelScene.PLAYING
+                self.reset_loop(reason="Ambushed by police bots!")
+        elif self.state == LevelScene.PLAYING and event.key == pygame.K_e:
+            if self.near_locked_door():
+                self.state = LevelScene.KEYPAD
+            else:
+                self.show_message("Nothing to open here")
         elif self.state == LevelScene.RACE_PROMPT:
             if event.key == pygame.K_y:
                 self.start_race()
@@ -516,24 +587,16 @@ class LevelScene:
 
     def update(self, dt):
         self.elapsed += dt
-        if self.state == LevelScene.PLAYING:
+        if self.state == LevelScene.INTRO:
+            # The start sequence: the world (and the loop timer) waits.
+            self.intro.update(dt)
+            if self.intro.done:
+                self.state = LevelScene.PLAYING
+        elif self.state in (LevelScene.PLAYING, LevelScene.KEYPAD):
             level = self.level
-            self.player.update(dt, solid_rects(level, self.area_name))
-            self.use_portal()
-
-            # Only the parts in this area can be picked up, and the machine
-            # only works if it's in this area too.
-            parts_here = [part for part in level.parts if part.area == self.area_name]
-            machine_here = level.machine if self.area_name == level.machine_area else None
-            update_parts(self.player, parts_here, machine_here)
-
-            # Utilities: picking one up makes it yours for good, so save.
-            utilities_here = [u for u in level.utilities if u.area == self.area_name]
-            for utility in update_utilities(self.player, utilities_here):
-                if utility.id not in self.progress.utilities:
-                    self.progress.utilities.append(utility.id)
-                    self.progress.save(settings.SAVE_PATH)
-                self.show_message(f"Picked up the {utility.name}  (C: use)")
+            # At the keypad you stand still, but the clock and robots don't wait.
+            if self.state == LevelScene.PLAYING:
+                self.move_and_collect(dt)
 
             # Traps: robots patrol, bridges count down; then has anything got you?
             for robot in level.robots:
@@ -549,7 +612,8 @@ class LevelScene:
             # Count down; update() returns True on the frame time runs out.
             elif self.time_loop.update(dt):
                 self.reset_loop()
-            elif self.can_race() and self.time_loop.time_left <= self.race_slot():
+            elif (self.state == LevelScene.PLAYING and self.can_race()
+                  and self.time_loop.time_left <= self.race_slot()):
                 # The race slot has begun: ask. Snap the clock to exactly the
                 # slot so the race gets its full time, whatever the frame timing.
                 # In RACE_PROMPT this method stops counting down, so the timer
@@ -558,6 +622,26 @@ class LevelScene:
                 self.state = LevelScene.RACE_PROMPT
 
         self.message_time_left = max(0, self.message_time_left - dt)
+
+    def move_and_collect(self, dt):
+        """Walk, use portals, pick things up and install parts."""
+        level = self.level
+        self.player.update(dt, solid_rects(level, self.area_name, self.door_open))
+        self.use_portal()
+
+        # Only the parts in this area can be picked up, and the machine
+        # only works if it's in this area too.
+        parts_here = [part for part in level.parts if part.area == self.area_name]
+        machine_here = level.machine if self.area_name == level.machine_area else None
+        update_parts(self.player, parts_here, machine_here)
+
+        # Utilities: picking one up makes it yours for good, so save.
+        utilities_here = [u for u in self.all_utilities() if u.area == self.area_name]
+        for utility in update_utilities(self.player, utilities_here):
+            if utility.id not in self.progress.utilities:
+                self.progress.utilities.append(utility.id)
+                self.progress.save(settings.SAVE_PATH)
+            self.show_message(f"Picked up the {utility.name}  (C: use)")
 
     def draw(self, screen):
         level, player, camera, area = self.level, self.player, self.camera, self.area
@@ -581,10 +665,13 @@ class LevelScene:
             if part.area == self.area_name:
                 part.draw(screen, camera)
         self.draw_traps(screen)
-        for utility in level.utilities:
+        self.draw_doors_and_hints(screen)
+        for utility in self.all_utilities():
             if utility.area == self.area_name:
                 utility.draw(screen, camera)
         player.draw(screen, camera)
+        if self.state == LevelScene.INTRO:
+            self.intro.draw(screen, camera, self.game.fonts)
         # Show what's in the bag as a row of small squares above the player.
         items = player.bag.items
         if items:
@@ -596,7 +683,15 @@ class LevelScene:
 
         # SCREEN things (they don't scroll): the HUD and the overlays.
         self.draw_hud(screen)
-        if self.state == LevelScene.RACE_PROMPT:
+        if self.state == LevelScene.PLAYING:
+            hint = hint_near(player.rect, self.level.hints)
+            if hint:
+                draw_text_box(screen, self.game.fonts, [(hint["text"], settings.TEXT)],
+                              title="Scratched on the wall, next to a drawing:")
+        if self.state == LevelScene.KEYPAD:
+            darken(screen)
+            self.keypad.draw(screen, self.game.fonts)
+        elif self.state == LevelScene.RACE_PROMPT:
             self.draw_race_prompt(screen)
         elif self.state == LevelScene.CLEARED:
             self.draw_cleared(screen)
@@ -604,6 +699,21 @@ class LevelScene:
             message = self.game.fonts["medium"].render(self.message_text, True, self.message_colour)
             centre = (settings.SCREEN_WIDTH // 2, settings.SCREEN_HEIGHT // 2 - 100)
             screen.blit(message, message.get_rect(center=centre))
+
+    def draw_doors_and_hints(self, screen):
+        camera = self.camera
+        if not self.door_open:
+            for door in self.area.door_tiles:
+                box = camera.to_screen(door)
+                pygame.draw.rect(screen, settings.DOOR, box)
+                pygame.draw.rect(screen, settings.BACKGROUND, box, width=2)
+            if self.area.door_tiles and self.keypad:
+                # The keypad: a small panel with a red light, beside the door.
+                panel = camera.to_screen(self.area.door_tiles[-1]).inflate(-18, -14)
+                pygame.draw.rect(screen, settings.KEYPAD_KEY, panel)
+                pygame.draw.circle(screen, settings.LASER, panel.center, 2)
+        for hint in self.level.hints:
+            draw_hint_picture(screen, camera, hint, self.elapsed)
 
     def draw_traps(self, screen):
         camera, area = self.camera, self.area
@@ -656,6 +766,8 @@ class LevelScene:
         level_text = fonts["small"].render(name, True, settings.TEXT)
         screen.blit(level_text, (16, 36))
         hints = []
+        if self.near_locked_door():
+            hints.append("E: keypad")
         if any(item.kind == "utility" for item in self.player.bag.items):
             hints.append("C: use utility")
         if self.can_race():

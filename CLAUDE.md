@@ -27,8 +27,9 @@ D:\Code_projects\Py\python\myvir\Scripts\Activate.ps1
 python main.py
 ```
 
-Keys in a level: WASD/arrows move, Q drop item, C use a utility, X skip to the race,
+Keys in a level: WASD/arrows move, Q drop item, C use a utility, E keypad, X skip to the race,
 Y/N answer "Race?", R race from the "cleared" screen, F5 save, Esc menu.
+Start sequence: Enter next line, Space skip.
 On the track: WASD drive, Space drift, Shift use weapon, Tab tuning panel, Esc give up, Enter leave results.
 Debug keys: R reset loop, B +1 bag slot.
 
@@ -40,6 +41,7 @@ Debug keys: R reset loop, B +1 bag slot.
 | `scenes.py` | `MenuScene` and `LevelScene` (timer, `reset_loop()`, portals, parts, HUD) |
 | `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, trap tiles (`l` laser, `o` mirror stand, `~` moat, `r` rope post), `robots` and `utilities`, each level's `track` (null = no race) and `loop_cap`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
 | `traps.py` | Prison traps: `LaserGroup` + `MirrorStand`, the moat + `RopePost` bridges, `PoliceBot` (patrol route, 4-tile 60-degree view cone, line of sight, EMP stun) |
+| `story.py` | `Intro` (start sequence: an NPC wakes you, names HELIOS-7, flees), `Keypad` (door code, fingerprint smudges, 3 tries then ambush), wall-drawing hints |
 | `utilities.py` | `Utility` bag item: owned for good once picked up (in `Progress.utilities`), back in the bag every loop, single-use per loop |
 | `levels/` | Level files, `areas/` maps, and `tiles.json` (the tile legend: symbol -> solid, colour, image) |
 | `player.py` | Movement with `dt`, axis-by-axis wall collision, `teleport()` |
@@ -74,6 +76,11 @@ Step 13 done: the Prison redesigned (40 x 24) with traps and utilities: a laser 
 rope = 5 s bridge), 2 police robots (EMP from the charging station stuns robots within
 3 tiles for 5 s). Any trap or being seen resets the loop. Owned utilities start each loop
 in the bag (this level's only; locker later); used in the clearing loop = gone for good.
+Step 14 done: the Prison's start sequence (a prisoner wakes you, names the machine
+HELIOS-7, runs from a police bot; replays every loop, Space skips), the armoury door
+keypad (code SUN7: S, U, N smudged; sun drawing in cell B; 7 from HELIOS-7; 3 wrong
+= ambush, loop resets), and a dead robot on the moat island whose power cell (an EMP)
+carries over into later levels if unused.
 Next: to be decided with the owner (town movement: sneak/dash; NPCs; the language puzzles;
 levels after the Research Facility). Later: repairs/fuel/salvage. See the design doc.
 

@@ -13,5 +13,6 @@
   "l": {"name": "laser beam (floor under it; the beam is drawn by the game)", "solid": false, "colour": [34, 31, 28]},
   "o": {"name": "mirror stand", "solid": false, "colour": [95, 105, 120]},
   "r": {"name": "rope post", "solid": false, "colour": [120, 90, 55]},
-  "+": {"name": "robot charging station", "solid": false, "colour": [60, 80, 110]}
+  "+": {"name": "robot charging station", "solid": false, "colour": [60, 80, 110]},
+  "D": {"name": "locked door (solid until its keypad code is entered; the game draws it)", "solid": false, "colour": [34, 31, 28]}
 }

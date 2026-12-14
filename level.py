@@ -14,6 +14,9 @@
 # Traps (Step 13, see traps.py): 'l' laser beam, 'o' mirror stand,
 # '~' poisonous moat, 'r' rope post. Police robots and utilities are listed
 # in the level file ("robots" and "utilities"), not drawn on the map.
+# 'D' is a locked door that opens with the level's keypad password (Step 14).
+# The level file can also hold "keypad", "hints" (drawings on walls) and
+# "intro" (the start sequence), see story.py.
 #
 # Two level-file layouts are allowed:
 #   one area:   {"name": ..., "parts": {...}, "map": [rows...]}
@@ -35,6 +38,7 @@ FLOOR_UNDER_OBJECTS = "."
 PORTAL = "P"
 FINISH_LINE = "="
 LASER, MIRROR_STAND, MOAT, ROPE_POST = "l", "o", "~", "r"
+LOCKED_DOOR = "D"
 
 
 def level_path(level_id):
@@ -172,6 +176,7 @@ class Area:
         # Trap tiles, as (column, row), sorted out after the map is read.
         laser_tiles, stand_tiles, post_tiles = [], [], []
         self.moat = set()        # a set makes "is this tile in the moat?" instant
+        self.door_tiles = []     # rects of the 'D' tiles: solid until the keypad opens them
 
         # The map never changes while playing, so we draw it ONCE onto this
         # surface and just copy that picture every frame.
@@ -209,6 +214,8 @@ class Area:
                     self.moat.add((column, row))
                 elif symbol == ROPE_POST:
                     post_tiles.append((column, row))
+                elif symbol == LOCKED_DOOR:
+                    self.door_tiles.append(tile_rect)
 
                 if tile_symbol not in tile_types:
                     raise ValueError(f"{where}: unknown symbol '{symbol}'. "
@@ -262,6 +269,29 @@ def centred_in(tile_rect, item_size):
     """Top-left position that centres a smaller square inside a tile."""
     offset = (settings.TILE_SIZE - item_size) // 2
     return (tile_rect.x + offset, tile_rect.y + offset)
+
+
+def make_utility(level_id, info, position, area):
+    """A Utility from its entry in a level file. Its id is "<level>:<id>"
+    (the id defaults to its type, e.g. "prison:mirror"); Progress remembers it."""
+    utility = Utility(f"{level_id}:{info.get('id', info['type'])}", info["type"], info["name"],
+                      tuple(info["colour"]), position, area)
+    utility.carries_over = info.get("carries_over", False)
+    utility.on_wreck = info.get("on_wreck", False)
+    return utility
+
+
+def load_owned_utility(utility_id):
+    """A utility you own from ANOTHER level, looked up in that level's file.
+    It has no place to lie in this level (position None): it only exists in
+    your bag. Returns None if the file no longer lists it."""
+    level_id, short_id = utility_id.split(":", 1)
+    with open(level_path(level_id)) as file:
+        data = json.load(file)
+    for info in data.get("utilities", []):
+        if info.get("id", info["type"]) == short_id:
+            return make_utility(level_id, info, None, None)
+    return None
 
 
 class Level:
@@ -351,9 +381,14 @@ class Level:
             col, row = info["tile"]
             here = pygame.Rect(col * settings.TILE_SIZE, row * settings.TILE_SIZE,
                                settings.TILE_SIZE, settings.TILE_SIZE)
-            self.utilities.append(Utility(f"{level_id}:{info['type']}", info["type"], info["name"],
-                                          tuple(info["colour"]),
-                                          centred_in(here, settings.UTILITY_SIZE), area))
+            self.utilities.append(make_utility(level_id, info, centred_in(here, settings.UTILITY_SIZE), area))
+
+        # --- The start sequence, keypad and wall hints (Step 14), all optional.
+        self.intro = data.get("intro")
+        self.keypad = data.get("keypad")
+        self.hints = data.get("hints", [])
+        if self.keypad and not any(area.door_tiles for area in self.areas.values()):
+            raise ValueError(f"{source}: there's a \"keypad\" but no D (locked door) on the map")
 
     def portal_arrival(self, area_name):
         """Where the player lands when arriving in an area through its portal."""

@@ -11,6 +11,8 @@
 #                   B              DEBUG: one more bag slot
 #                   C              use a utility (mirror shard, rope, EMP) on what's next to you
 #                   X              skip to the race now (the time until the race slot is lost)
+#                   E              enter a door code at a keypad (Esc steps back)
+#                   Enter / Space  start sequence: next line / skip it
 #                   Y / N          answer "Race?" when the race slot (last 40% of the loop) begins
 #                   R              on the "cleared" screen: race for a time bonus first
 #

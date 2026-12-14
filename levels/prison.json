@@ -12,8 +12,26 @@
   "utilities": [
     {"type": "mirror", "name": "Mirror shard", "colour": [200, 230, 255], "tile": [13, 3]},
     {"type": "rope", "name": "Bedsheet rope", "colour": [235, 225, 200], "tile": [24, 3]},
-    {"type": "emp", "name": "EMP (robot power cell)", "colour": [120, 200, 255], "tile": [35, 3]}
+    {"type": "emp", "name": "EMP (robot power cell)", "colour": [120, 200, 255], "tile": [35, 3]},
+    {"id": "dead_robot_cell", "type": "emp", "name": "Power cell (dead robot)", "colour": [150, 230, 255],
+     "tile": [4, 21], "on_wreck": true, "carries_over": true}
   ],
+  "_keypad": "The armoury door (D on the map). Smudged keys are in the code; the order and the number come from the wall drawing and the intro.",
+  "keypad": {"password": "SUN7", "smudged": "SUN"},
+  "hints": [
+    {"tile": [18, 2], "picture": "sun", "text": "They named their machine after this."}
+  ],
+  "intro": {
+    "npc": "Prisoner",
+    "npc_tile": [17, 12],
+    "flee_to": [19, 7],
+    "lines": [
+      "Hey. HEY! Wake up. You're not dead yet.",
+      "See that thing humming? The guards call it HELIOS-7.",
+      "It's going to blow. Soon. I heard them say it.",
+      "Police bot! I'm gone. Don't let it see you!"
+    ]
+  },
   "_robots": "Each police robot walks its route of [column, row] tiles, then starts again.",
   "robots": [
     {"route": [[28, 13], [37, 13]]},
@@ -30,7 +48,7 @@
     "##......####......................######",
     "##......###########..###################",
     "##......#######..........##............#",
-    "##..######o####....MMM...##........#...#",
+    "##DD######o####....MMM...##........#...#",
     "##.......l.........................#...#",
     "##.......l.............................#",
     "###############.S........##............#",
