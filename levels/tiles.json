@@ -17,5 +17,9 @@
   "z": {"name": "radiation zone", "solid": false, "colour": [70, 80, 40]},
   "%": {"name": "steam vent (the grate; the game draws the bursts)", "solid": false, "colour": [80, 76, 70]},
   "f": {"name": "basement channel that floods with coolant", "solid": false, "colour": [40, 48, 55]},
+  "e": {"name": "conveyor belt running east (the game draws its moving chevrons)", "solid": false, "colour": [60, 58, 54]},
+  "w": {"name": "conveyor belt running west", "solid": false, "colour": [60, 58, 54]},
+  "n": {"name": "conveyor belt running north", "solid": false, "colour": [60, 58, 54]},
+  "s": {"name": "conveyor belt running south", "solid": false, "colour": [60, 58, 54]},
   "D": {"name": "locked door (solid until its keypad code is entered; the game draws it)", "solid": false, "colour": [34, 31, 28]}
 }

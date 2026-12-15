@@ -43,6 +43,7 @@ Debug keys: R reset loop, B +1 bag slot.
 | `traps.py` | Prison traps: `LaserGroup` + `MirrorStand`, the moat + `RopePost` bridges, `PoliceBot` (patrol route, 4-tile 60-degree view cone, line of sight, EMP stun) |
 | `story.py` | `Intro` (start sequence: an NPC wakes you, names HELIOS-7, flees; a police bot's light in the distance), wall-drawing hints (sun, flask, light) |
 | `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), plus readable `Terminal`s; 3 wrong = loop resets |
+| `factory.py` | Manufacturing Unit hazards: conveyor belts (`e` `w` `n` `s` tiles; on tracks they shove cars sideways), `Press` (slams on a rhythm, red warning first), `RobotArm` (swings round a pivot) |
 | `hazards.py` | Nuclear Plant hazards: `Dosimeter` (radiation `z` tiles), steam vents (`%`, bursting in a wave), the flooding basement (`f`), and the `Reactor` temperature (the second timer) |
 | `utilities.py` | `Utility` bag item: owned for good once picked up (in `Progress.utilities`), back in the bag every loop, single-use per loop |
 | `levels/` | Level files, `areas/` maps, and `tiles.json` (the tile legend: symbol -> solid, colour, image) |
@@ -54,7 +55,7 @@ Debug keys: R reset loop, B +1 bag slot.
 | `rival.py` | `RivalDriver`: steers a rival car along the track's waypoints; the 6-tile, 15% coin-flip rubber band; when to shoot / drop mines; 50% chance a broken rival is repaired after 3 s |
 | `weapons.py` | Mystery `Crate` (gun or mines, replaces your weapon), `Bullet` (path check against tunnelling), `Mine`, `use_weapon()`, `gun_hit()`, `mine_hit()` |
 | `tuning.py` | Live tuning panel on the track (Tab); F6 writes `tuning.txt` |
-| `levels/tracks/` | Race tracks as text maps (`=` start/finish line, digits `1` `2` `3` = checkpoints in order, `>` `v` `<` `^` arrows, `,` grass at 25% speed), plus `rival_starts`, `waypoints` and `crates` |
+| `levels/tracks/` | Race tracks as text maps (`=` start/finish line, digits `1` `2` `3` = checkpoints in order, `>` `v` `<` `^` arrows, `,` grass at 25% speed, `e` `w` `n` `s` conveyor strips), plus `rival_starts`, `waypoints`, `crates` and `steam` |
 | `time_loop.py` | The countdown and `format_time()` |
 | `progress.py` | Persistent state (never touched by `reset_loop()`), saved to `save.json`; `best_bonus` per level, and `loop_length()` worked out from it |
 | `settings.py` | Every tunable number and colour |
@@ -94,6 +95,13 @@ a basement that floods at 25 s and a band of steam vents; Core coupling behind t
 puzzle (open 1 3 5 6), which also cools the reactor and stops the flood. Reactor meltdown at
 55 s of loop time unless cooled. Race track: the Cooling Ring, with steam bursts hiding the road.
 Fix: a loop reset while a puzzle is open no longer crashes the game.
+Step 17 done: Level 4, the Manufacturing Unit (machine room + 48 x 30 factory), no puzzles
+yet. Chrono-alloy ingot at the end of the press line (ride the belt east on the presses'
+wave; come back along the walkway beside it, waiting between presses); Field emitter across
+the assembly hall's three swinging robot arms; Phase capacitor past belts that push you into
+a band of presses. Race track: the Assembly Line, with conveyor strips shoving cars sideways.
+Planned puzzle (owner's idea, not built): some parts were destroyed; recreate them from the
+design documents, codes and half-finished production steps in the factory.
 Next: to be decided with the owner (town movement: sneak/dash; NPCs; the language puzzles;
 levels after the Research Facility). Later: repairs/fuel/salvage. See the design doc.
 

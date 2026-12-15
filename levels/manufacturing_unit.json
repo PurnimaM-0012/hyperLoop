@@ -1,0 +1,28 @@
+{
+  "name": "Manufacturing Unit",
+  "_story": "Where the time-resistant material was made. Your replacement parts have to be made here.",
+  "track": "assembly_line",
+  "loop_cap": 160,
+  "start_area": "machine_room",
+  "areas": {"machine_room": "areas/machine_room.json", "factory": "areas/manufacturing_unit.json"},
+  "parts": {
+    "1": {"name": "Chrono-alloy ingot", "colour": [170, 200, 230]},
+    "2": {"name": "Field emitter", "colour": [230, 110, 200]},
+    "3": {"name": "Phase capacitor", "colour": [250, 220, 90]}
+  },
+  "_presses": "Each press covers [left, top, right, bottom] tiles and slams on a rhythm (settings.py); offset (s) shifts its timing. The press line's offsets make a wave you can ride east on the belt.",
+  "presses": [
+    {"area": "factory", "rect": [15, 3, 16, 5], "offset": 0.0},
+    {"area": "factory", "rect": [21, 3, 22, 5], "offset": 0.6},
+    {"area": "factory", "rect": [27, 3, 28, 5], "offset": 1.2},
+    {"area": "factory", "rect": [33, 3, 34, 5], "offset": 1.8},
+    {"area": "factory", "rect": [37, 24, 41, 25], "offset": 0.0},
+    {"area": "factory", "rect": [42, 24, 46, 25], "offset": 1.2}
+  ],
+  "_arms": "Robot arms: pivot tile, length in tiles, speed in degrees per second (negative = anticlockwise), start angle.",
+  "arms": [
+    {"area": "factory", "pivot": [16, 24], "length": 5, "speed": 50, "start": 0},
+    {"area": "factory", "pivot": [24, 23], "length": 5, "speed": -65, "start": 180},
+    {"area": "factory", "pivot": [30, 25], "length": 4, "speed": 80, "start": 90}
+  ]
+}

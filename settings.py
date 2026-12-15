@@ -37,7 +37,7 @@ START_LOOP_DURATION = 80  # seconds in the first loop (1 min 20 s, from the desi
 START_BAG_CAPACITY = 1    # bag slots at the start of a new game
 BAG_SLOTS_PER_LEVEL = 1   # extra slots for each level cleared (subject to change)
 # Fixed level order = file names in levels/ (prison -> levels/prison.json).
-LEVEL_ORDER = ["prison", "research_facility", "nuclear_plant"]
+LEVEL_ORDER = ["prison", "research_facility", "nuclear_plant", "manufacturing_unit"]
 
 # --- Racing rules (Step 10) ---
 RACE_SHARE = 0.4  # the race is the last 40% of the loop: 32 s of an 80 s loop
@@ -109,6 +109,14 @@ VENT_CYCLE = 3.0            # a steam vent bursts once every 3 s...
 VENT_ON_TIME = 1.0          # ...for 1 s...
 VENT_WAVE = 0.35            # ...a little later for each column to the right (a wave)
 REACTOR_COOLING = 15        # % per second the reactor cools once the coolant is routed
+
+# --- Factory hazards (Step 17) ---
+BELT_SPEED = 110            # pixels per second a conveyor carries you (you walk at 200)
+BELT_CAR_PUSH = 150         # pixels per second a belt shoves a car sideways on a track
+PRESS_CYCLE = 2.4           # a press slams once every 2.4 s...
+PRESS_DOWN = 0.6            # ...and stays down 0.6 s...
+PRESS_WARN = 0.5            # ...glowing red for 0.5 s before it slams
+ARM_WIDTH = 14              # pixels: how thick a robot arm is
 
 # --- Time loop ---
 WARNING_TIME = 10         # the timer turns red at or below this many seconds
@@ -196,3 +204,9 @@ STEAM = (225, 228, 232)        # steam bursts (vents, and over the Cooling Ring 
 COOLANT_FLOOD = (60, 150, 190) # the flooded basement
 PIPE_COOLANT = (70, 140, 220)  # valve puzzle: coolant pipes...
 PIPE_POWER = (230, 200, 60)    # ...and power wires
+BELT = (60, 58, 54)            # conveyor belts...
+BELT_ARROW = (150, 140, 120)   # ...and their moving chevrons
+PRESS = (120, 115, 108)        # a press (raised: its outline; down: solid)
+PRESS_WARN_COLOUR = (225, 80, 50)  # a press about to slam
+ARM = (200, 150, 60)           # robot arms
+ARM_JOINT = (90, 85, 80)

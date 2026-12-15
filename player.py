@@ -51,9 +51,11 @@ class Player:
     def update(self, dt, walls):
         self.move(self.read_input(), dt, walls)
 
-    def move(self, direction, dt, walls):
-        """Move in 'direction' for 'dt' seconds without entering any wall."""
-        step = direction * settings.PLAYER_SPEED * dt
+    def move(self, direction, dt, walls, speed=settings.PLAYER_SPEED):
+        """Move in 'direction' for 'dt' seconds without entering any wall.
+        'speed' is the player's own walking speed unless something else is
+        moving them (a conveyor belt carries them at the belt's speed)."""
+        step = pygame.Vector2(direction) * speed * dt
 
         # Move and fix collisions ONE AXIS AT A TIME. If we moved diagonally
         # into a wall in one go, we couldn't tell which side we hit. Doing x

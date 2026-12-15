@@ -23,6 +23,7 @@ from rival import RivalDriver
 from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
 from hazards import Dosimeter, Reactor, draw_flood, draw_radiation, draw_vents, tile_of, vent_is_bursting
+from factory import belt_push, draw_belts
 from level import load_owned_utility
 from story import Intro, draw_hint_picture, draw_text_box, hint_near
 from traps import in_moat
@@ -472,6 +473,12 @@ class LevelScene:
         for robot in self.robots_here():
             if robot.touches(player_box) or robot.sees(player_box, area.walls):
                 return "A police robot spotted you!"
+        for press in self.level.presses:
+            if press.area == self.area_name and press.crushes(player_box, self.loop_elapsed):
+                return "Crushed by a press!"
+        for arm in self.level.arms:
+            if arm.area == self.area_name and arm.hits(player_box, self.loop_elapsed):
+                return "Hit by a robot arm!"
         standing_on = tile_of(player_box.center)
         if standing_on in area.vents and vent_is_bursting(standing_on[0], self.loop_elapsed):
             return "Scalded by a steam vent!"
@@ -688,7 +695,12 @@ class LevelScene:
     def move_and_collect(self, dt):
         """Walk, use portals, pick things up and install parts."""
         level = self.level
-        self.player.update(dt, solid_rects(level, self.area_name, self.closed_doors()))
+        walls = solid_rects(level, self.area_name, self.closed_doors())
+        self.player.update(dt, walls)
+        # A conveyor belt carries you along, on top of your own walking.
+        push = belt_push(self.area.belts, self.player.rect.center)
+        if push:
+            self.player.move(push, dt, walls, speed=settings.BELT_SPEED)
         self.use_portal()
 
         # Only the parts in this area can be picked up, and the machine
@@ -726,6 +738,7 @@ class LevelScene:
         for part in level.parts:
             if part.area == self.area_name:
                 part.draw(screen, camera)
+        draw_belts(screen, camera, area.belts, self.elapsed)
         draw_radiation(screen, camera, area.radiation, self.elapsed)
         draw_vents(screen, camera, area.vents, self.loop_elapsed)
         draw_flood(screen, camera, area.flood, self.flooded(), self.elapsed)
@@ -735,6 +748,12 @@ class LevelScene:
             if utility.area == self.area_name:
                 utility.draw(screen, camera)
         player.draw(screen, camera)
+        for press in level.presses:
+            if press.area == self.area_name:
+                press.draw(screen, camera, self.loop_elapsed)
+        for arm in level.arms:
+            if arm.area == self.area_name:
+                arm.draw(screen, camera, self.loop_elapsed)
         if self.state == LevelScene.INTRO:
             self.intro.draw(screen, camera, self.game.fonts, self.elapsed)
         # Show what's in the bag as a row of small squares above the player.
@@ -1031,6 +1050,16 @@ class RaceScene:
         throttle, brake, steer, handbrake = controls
         impact = car.update(dt, throttle, brake, steer, handbrake, self.track.area)
         car.bump(impact)
+        # A conveyor strip shoves the car across it. If that would push it
+        # into a barrier, the barrier wins and the car stays put.
+        push = belt_push(self.track.area.belts, car.pos)
+        if push:
+            before = pygame.Vector2(car.pos)
+            car.pos += pygame.Vector2(push) * settings.BELT_CAR_PUSH * dt
+            car.sync_rect()
+            if car.rect.collidelist(self.track.area.walls) != -1:
+                car.pos = before
+                car.sync_rect()
         return impact
 
     def update_weapons(self, dt, racing):
@@ -1154,6 +1183,7 @@ class RaceScene:
         camera = self.camera
         screen.fill(settings.BACKGROUND)
         screen.blit(self.track_picture, camera.to_screen(self.track_picture.get_rect()))
+        draw_belts(screen, camera, self.track.area.belts, self.race_time)
         for x, y, _, _, life in self.dust:
             spot = camera.to_screen(pygame.Rect(round(x), round(y), 0, 0)).topleft
             pygame.draw.circle(screen, settings.DUST, spot, 2 + life * 6)  # shrinks as it fades

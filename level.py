@@ -16,6 +16,9 @@
 # in the level file ("robots" and "utilities"), not drawn on the map.
 # Plant hazards (Step 16, see hazards.py): 'z' radiation zone, '%' steam vent,
 # 'f' basement that floods. A level's "reactor" and "flood_after" set the timers.
+# Factory hazards (Step 17, see factory.py): conveyor belts 'e' 'w' 'n' 's'
+# (east, west, north, south), on levels AND race tracks; "presses" and "arms"
+# are listed in the level file.
 # 'D' is a locked door. The level file's "locks" say which puzzle opens
 # which door tiles (see puzzles.py); "terminals" are computers you can read.
 # The level file can also hold "hints" (drawings on walls) and "intro"
@@ -34,6 +37,7 @@ import pygame
 
 import settings
 from machine import Machine, Part
+from factory import BELT_DIRECTIONS, Press, RobotArm
 from puzzles import Lock, Terminal
 from traps import MirrorStand, PoliceBot, RopePost, group_lasers, laser_next_to
 from utilities import Utility
@@ -197,6 +201,7 @@ class Area:
         self.radiation = set()   # Step 16 hazards, as (column, row)
         self.vents = []
         self.flood = set()
+        self.belts = {}          # (column, row) -> the (x, y) direction that belt pushes
 
         # The map never changes while playing, so we draw it ONCE onto this
         # surface and just copy that picture every frame.
@@ -242,6 +247,8 @@ class Area:
                     self.vents.append((column, row))
                 elif symbol == FLOOD:
                     self.flood.add((column, row))
+                elif symbol in BELT_DIRECTIONS:
+                    self.belts[(column, row)] = BELT_DIRECTIONS[symbol]
 
                 if tile_symbol not in tile_types:
                     raise ValueError(f"{where}: unknown symbol '{symbol}'. "
@@ -413,6 +420,10 @@ class Level:
         # (Step 16), both optional: only the Nuclear Plant has them.
         self.reactor = data.get("reactor")
         self.flood_after = data.get("flood_after")
+
+        # --- Presses and robot arms (Step 17), both optional.
+        self.presses = [Press(info, info.get("area", self.start_area)) for info in data.get("presses", [])]
+        self.arms = [RobotArm(info, info.get("area", self.start_area)) for info in data.get("arms", [])]
 
         # --- The start sequence and wall hints (Step 14), both optional.
         self.intro = data.get("intro")
