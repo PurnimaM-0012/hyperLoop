@@ -119,7 +119,7 @@ class Intro:
 
 def draw_hint_picture(screen, camera, hint, elapsed):
     """A drawing where the hint is: "sun" (the Prison), "flask" (a chemistry
-    whiteboard) or "light" (an optics diagram)."""
+    whiteboard or chart), "light" (an optics diagram) or "note" (handwriting)."""
     centre = pygame.Vector2(camera.to_screen(pygame.Rect(tile_centre(*hint["tile"]), (0, 0))).topleft)
     picture = hint.get("picture")
     colour = settings.HINT_DRAWING
@@ -131,6 +131,13 @@ def draw_hint_picture(screen, camera, hint, elapsed):
     elif picture == "flask":
         pygame.draw.polygon(screen, colour, [centre + (-3, -10), centre + (3, -10), centre + (3, -3),
                                              centre + (9, 9), centre + (-9, 9), centre + (-3, -3)], 2)
+    elif picture == "note":
+        # A scrap of paper with writing on it.
+        sheet = pygame.Rect(0, 0, 16, 20)
+        sheet.center = centre
+        pygame.draw.rect(screen, colour, sheet, width=2)
+        for y in (sheet.top + 6, sheet.top + 10, sheet.top + 14):
+            pygame.draw.line(screen, colour, (sheet.left + 4, y), (sheet.right - 4, y), 1)
     elif picture == "light":
         # A beam bending off a mirror.
         pygame.draw.line(screen, colour, centre + (-12, 6), centre + (0, 6), 2)

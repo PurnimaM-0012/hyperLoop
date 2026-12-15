@@ -42,7 +42,8 @@ Debug keys: R reset loop, B +1 bag slot.
 | `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, trap tiles (`l` laser, `o` mirror stand, `~` moat, `r` rope post), `robots` and `utilities`, each level's `track` (null = no race) and `loop_cap`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
 | `traps.py` | Prison traps: `LaserGroup` + `MirrorStand`, the moat + `RopePost` bridges, `PoliceBot` (patrol route, 4-tile 60-degree view cone, line of sight, EMP stun) |
 | `story.py` | `Intro` (start sequence: an NPC wakes you, names HELIOS-7, flees; a police bot's light in the distance), wall-drawing hints (sun, flask, light) |
-| `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), plus readable `Terminal`s; 3 wrong = loop resets |
+| `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), `DialPuzzle` (pick a setting), `BlueprintPuzzle` (order torn strips; no penalty), plus readable `Terminal`s; a lock may have a separate `station`; 3 wrong = loop resets |
+| `production.py` | Remaking destroyed parts: `ProductionChain` of `Step`s at stations, used in order (a `persistent` step survives loops as a `Progress` flag); torn blueprint `Page`s to find |
 | `factory.py` | Manufacturing Unit hazards: conveyor belts (`e` `w` `n` `s` tiles; on tracks they shove cars sideways), `Press` (slams on a rhythm, red warning first), `RobotArm` (swings round a pivot) |
 | `hazards.py` | Nuclear Plant hazards: `Dosimeter` (radiation `z` tiles), steam vents (`%`, bursting in a wave), the flooding basement (`f`), and the `Reactor` temperature (the second timer) |
 | `utilities.py` | `Utility` bag item: owned for good once picked up (in `Progress.utilities`), back in the bag every loop, single-use per loop |
@@ -57,7 +58,7 @@ Debug keys: R reset loop, B +1 bag slot.
 | `tuning.py` | Live tuning panel on the track (Tab); F6 writes `tuning.txt` |
 | `levels/tracks/` | Race tracks as text maps (`=` start/finish line, digits `1` `2` `3` = checkpoints in order, `>` `v` `<` `^` arrows, `,` grass at 25% speed, `e` `w` `n` `s` conveyor strips), plus `rival_starts`, `waypoints`, `crates` and `steam` |
 | `time_loop.py` | The countdown and `format_time()` |
-| `progress.py` | Persistent state (never touched by `reset_loop()`), saved to `save.json`; `best_bonus` per level, and `loop_length()` worked out from it |
+| `progress.py` | Persistent state (never touched by `reset_loop()`), saved to `save.json`; `best_bonus` per level, and `loop_length()` worked out from it; `flags` for things time can't undo (pages found, the chrono-alloy mould) |
 | `settings.py` | Every tunable number and colour |
 
 Key rule: **loop state** is reset by `reset_loop()`; **persistent state** lives only in `Progress`.
@@ -100,8 +101,13 @@ yet. Chrono-alloy ingot at the end of the press line (ride the belt east on the 
 wave; come back along the walkway beside it, waiting between presses); Field emitter across
 the assembly hall's three swinging robot arms; Phase capacitor past belts that push you into
 a band of presses. Race track: the Assembly Line, with conveyor strips shoving cars sideways.
-Planned puzzle (owner's idea, not built): some parts were destroyed; recreate them from the
-design documents, codes and half-finished production steps in the factory.
+Step 18 done: the factory's puzzles (the owner's "recreate destroyed parts" premise).
+Chrono-alloy ingot: destroyed; make it again at 3 stations in order (production log + process
+chart): mould press "Bar" (a chrono-alloy mould: persistent, survives loops), temper bath 650,
+pour. Field emitter: vault keypad FE12B; the design document says 14 coil turns but was
+tampered with (an engineer's note says 12 and that someone wanted HELIOS-7 to fail); a scorched
+label gives class B. Phase capacitor: find 4 torn blueprint pages (one in the arm hall), order
+the strips at the drafting table (lines must join: 7-3-9-1) to open the capacitor bay.
 Next: to be decided with the owner (town movement: sneak/dash; NPCs; the language puzzles;
 levels after the Research Facility). Later: repairs/fuel/salvage. See the design doc.
 

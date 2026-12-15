@@ -27,6 +27,10 @@ class Progress:
         # We keep only the best, never a running total, so bonuses don't
         # stack: racing again only helps if you beat your best.
         self.best_bonus = {}
+        # Things you've done that time can't undo (Step 18): blueprint pages
+        # found, a mould cast from the time-resistant material... Each is a
+        # short text like "manufacturing_unit:mould".
+        self.flags = []
 
     # ---------------- Loop length ----------------
 
@@ -45,6 +49,13 @@ class Progress:
         return min(settings.START_LOOP_DURATION + bonuses, loop_cap)
 
     # ---------------- Changing progress ----------------
+
+    def set_flag(self, flag):
+        """Remember something for good. Returns True if it's new."""
+        if flag in self.flags:
+            return False
+        self.flags.append(flag)
+        return True
 
     def record_race_win(self, level_id, bonus):
         """Remember a race win. Returns True if it beat the level's best."""
@@ -80,6 +91,7 @@ class Progress:
             "bag_capacity": self.bag_capacity,
             "utilities": self.utilities,
             "best_bonus": self.best_bonus,
+            "flags": self.flags,
         }
 
     def save(self, path):
@@ -108,6 +120,7 @@ class Progress:
             # Saves before Step 10 stored one running "loop_duration" instead.
             # It's ignored: loop length is now worked out from best_bonus.
             progress.best_bonus = data.get("best_bonus", {})
+            progress.flags = data.get("flags", [])
             # Saves made before Step 8 cleared levels without growing the
             # bag. Make sure the bag is at least as big as the rule says.
             # (Fixing up old saves like this is called a "migration".)

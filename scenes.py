@@ -25,6 +25,8 @@ from time_loop import TimeLoop, format_time
 from hazards import Dosimeter, Reactor, draw_flood, draw_radiation, draw_vents, tile_of, vent_is_bursting
 from factory import belt_push, draw_belts
 from level import load_owned_utility
+from production import draw_station
+from puzzles import BlueprintPuzzle
 from story import Intro, draw_hint_picture, draw_text_box, hint_near
 from traps import in_moat
 from utilities import Utility
@@ -274,6 +276,7 @@ class LevelScene:
         # loaded once from their level files.
         self.carried_over = {}
         self.setup_utilities()
+        self.setup_production()
 
         # The start sequence (Step 14). Locks and terminals live in the
         # level (LOOP state: doors lock again every loop). 'active' is the
@@ -336,6 +339,7 @@ class LevelScene:
             robot.reset()
         self.used_this_loop = set()
         self.setup_utilities()
+        self.setup_production()
         for lock in self.level.locks:
             lock.reset()      # locked again, tries back
         for terminal in self.level.terminals:
@@ -387,6 +391,55 @@ class LevelScene:
                 utility.state = Utility.CARRIED
                 bag.add(utility)
 
+    def setup_production(self):
+        """Start of a loop: production steps rewind (except persistent ones),
+        and a part made by an unfinished chain doesn't exist yet."""
+        self.active_step = None
+        for chain in self.level.production:
+            chain.reset()
+            if not chain.complete(self.progress):
+                self.chain_part(chain).state = Part.UNMADE
+
+    def chain_part(self, chain):
+        return next(part for part in self.level.parts if part.symbol == chain.part_symbol)
+
+    def near_station(self):
+        """(chain, step) of the production station you're next to, or None."""
+        reach = self.player.rect.inflate(settings.TILE_SIZE, settings.TILE_SIZE)
+        for chain in self.level.production:
+            for step in chain.steps:
+                if step.area == self.area_name and reach.colliderect(step.rect):
+                    return chain, step
+        return None
+
+    def use_station(self, chain, step):
+        """E at a production station: do this step, if its turn has come."""
+        if step.is_done(self.progress):
+            self.show_message(f"{step.name}: already done")
+            return
+        waiting_for = chain.next_step(self.progress)
+        if waiting_for is not step:
+            self.show_message(f"Not yet: {waiting_for.name} comes first")
+            return
+        if step.puzzle:
+            self.active, self.active_lock, self.active_step = step.puzzle, None, (chain, step)
+            self.state = LevelScene.PUZZLE
+        else:
+            self.complete_step(chain, step)
+
+    def complete_step(self, chain, step):
+        step.done_this_loop = True
+        if step.persistent and self.progress.set_flag(step.flag):
+            self.progress.save(settings.SAVE_PATH)  # made of chrono-alloy: it outlasts the loop
+        self.show_message(step.done_message, settings.WIN)
+        if chain.complete(self.progress):
+            part = self.chain_part(chain)
+            part.reset()  # it appears where the chain delivers it
+            self.show_message(f"The {part.name} is ready!", settings.WIN)
+
+    def pages_found(self):
+        return sum(1 for page in self.level.pages if page.flag in self.progress.flags)
+
     def all_utilities(self):
         """This level's utilities plus any carried in from earlier levels."""
         others = [u for u in self.carried_over.values() if u is not None and u.carries_over]
@@ -401,7 +454,7 @@ class LevelScene:
         """The locked lock the player is standing next to, or None."""
         reach = self.player.rect.inflate(settings.TILE_SIZE, settings.TILE_SIZE)
         for lock in self.level.locks:
-            if lock.area == self.area_name and not lock.is_open and reach.collidelist(lock.doors) != -1:
+            if lock.area == self.area_name and not lock.is_open and reach.collidelist(lock.reach_rects()) != -1:
                 return lock
         return None
 
@@ -586,6 +639,11 @@ class LevelScene:
             result = self.active.handle_event(event)
             if result == "close":
                 self.state = LevelScene.PLAYING
+            elif result == "correct" and self.active_step:
+                self.state = LevelScene.PLAYING
+                chain, step = self.active_step
+                self.active_step = None
+                self.complete_step(chain, step)
             elif result == "correct":
                 self.active_lock.is_open = True
                 if self.active_lock.effect == "cool_reactor":
@@ -599,12 +657,16 @@ class LevelScene:
                 self.state = LevelScene.PLAYING
                 self.reset_loop(reason=reason)
         elif self.state == LevelScene.PLAYING and event.key == pygame.K_e:
-            lock, terminal = self.near_lock(), self.near_terminal()
+            lock, station, terminal = self.near_lock(), self.near_station(), self.near_terminal()
             if lock:
-                self.active, self.active_lock = lock.puzzle, lock
+                if isinstance(lock.puzzle, BlueprintPuzzle):
+                    lock.puzzle.found = self.pages_found()
+                self.active, self.active_lock, self.active_step = lock.puzzle, lock, None
                 self.state = LevelScene.PUZZLE
+            elif station:
+                self.use_station(*station)
             elif terminal:
-                self.active, self.active_lock = terminal, None
+                self.active, self.active_lock, self.active_step = terminal, None, None
                 self.state = LevelScene.PUZZLE
             else:
                 self.show_message("Nothing to use here")
@@ -709,6 +771,15 @@ class LevelScene:
         machine_here = level.machine if self.area_name == level.machine_area else None
         update_parts(self.player, parts_here, machine_here)
 
+        # Torn blueprint pages: finding one is knowledge, so it's saved for good.
+        for page in level.pages:
+            if (page.area == self.area_name and page.flag not in self.progress.flags
+                    and page.rect.colliderect(self.player.rect)):
+                self.progress.set_flag(page.flag)
+                self.progress.save(settings.SAVE_PATH)
+                self.show_message(f"A torn blueprint page ({self.pages_found()} of {len(level.pages)})",
+                                  settings.WIN)
+
         # Utilities: picking one up makes it yours for good, so save.
         utilities_here = [u for u in self.all_utilities() if u.area == self.area_name]
         for utility in update_utilities(self.player, utilities_here):
@@ -808,6 +879,15 @@ class LevelScene:
         for lock in self.level.locks:
             if lock.area == self.area_name:
                 lock.draw_on_map(screen, camera)
+                lock.draw_station(screen, camera)
+        for chain in self.level.production:
+            waiting_for = chain.next_step(self.progress)
+            for step in chain.steps:
+                if step.area == self.area_name:
+                    draw_station(screen, camera, step, self.progress, step is waiting_for)
+        for page in self.level.pages:
+            if page.area == self.area_name:
+                page.draw(screen, camera, self.progress)
         for terminal in self.level.terminals:
             if terminal.area == self.area_name:
                 terminal.draw_on_map(screen, camera)
@@ -867,6 +947,8 @@ class LevelScene:
         hints = []
         if self.near_lock():
             hints.append("E: unlock")
+        elif self.near_station():
+            hints.append("E: use machine")
         elif self.near_terminal():
             hints.append("E: read")
         if any(item.kind == "utility" for item in self.player.bag.items):

@@ -4,25 +4,405 @@
   "track": "assembly_line",
   "loop_cap": 160,
   "start_area": "machine_room",
-  "areas": {"machine_room": "areas/machine_room.json", "factory": "areas/manufacturing_unit.json"},
+  "areas": {
+    "machine_room": "areas/machine_room.json",
+    "factory": "areas/manufacturing_unit.json"
+  },
   "parts": {
-    "1": {"name": "Chrono-alloy ingot", "colour": [170, 200, 230]},
-    "2": {"name": "Field emitter", "colour": [230, 110, 200]},
-    "3": {"name": "Phase capacitor", "colour": [250, 220, 90]}
+    "1": {
+      "name": "Chrono-alloy ingot",
+      "colour": [
+        170,
+        200,
+        230
+      ]
+    },
+    "2": {
+      "name": "Field emitter",
+      "colour": [
+        230,
+        110,
+        200
+      ]
+    },
+    "3": {
+      "name": "Phase capacitor",
+      "colour": [
+        250,
+        220,
+        90
+      ]
+    }
   },
   "_presses": "Each press covers [left, top, right, bottom] tiles and slams on a rhythm (settings.py); offset (s) shifts its timing. The press line's offsets make a wave you can ride east on the belt.",
   "presses": [
-    {"area": "factory", "rect": [15, 3, 16, 5], "offset": 0.0},
-    {"area": "factory", "rect": [21, 3, 22, 5], "offset": 0.6},
-    {"area": "factory", "rect": [27, 3, 28, 5], "offset": 1.2},
-    {"area": "factory", "rect": [33, 3, 34, 5], "offset": 1.8},
-    {"area": "factory", "rect": [37, 24, 41, 25], "offset": 0.0},
-    {"area": "factory", "rect": [42, 24, 46, 25], "offset": 1.2}
+    {
+      "area": "factory",
+      "rect": [
+        15,
+        3,
+        16,
+        5
+      ],
+      "offset": 0.0
+    },
+    {
+      "area": "factory",
+      "rect": [
+        21,
+        3,
+        22,
+        5
+      ],
+      "offset": 0.6
+    },
+    {
+      "area": "factory",
+      "rect": [
+        27,
+        3,
+        28,
+        5
+      ],
+      "offset": 1.2
+    },
+    {
+      "area": "factory",
+      "rect": [
+        33,
+        3,
+        34,
+        5
+      ],
+      "offset": 1.8
+    },
+    {
+      "area": "factory",
+      "rect": [
+        37,
+        24,
+        41,
+        25
+      ],
+      "offset": 0.0
+    },
+    {
+      "area": "factory",
+      "rect": [
+        42,
+        24,
+        46,
+        25
+      ],
+      "offset": 1.2
+    }
   ],
   "_arms": "Robot arms: pivot tile, length in tiles, speed in degrees per second (negative = anticlockwise), start angle.",
   "arms": [
-    {"area": "factory", "pivot": [16, 24], "length": 5, "speed": 50, "start": 0},
-    {"area": "factory", "pivot": [24, 23], "length": 5, "speed": -65, "start": 180},
-    {"area": "factory", "pivot": [30, 25], "length": 4, "speed": 80, "start": 90}
+    {
+      "area": "factory",
+      "pivot": [
+        16,
+        24
+      ],
+      "length": 5,
+      "speed": 50,
+      "start": 0
+    },
+    {
+      "area": "factory",
+      "pivot": [
+        24,
+        23
+      ],
+      "length": 5,
+      "speed": -65,
+      "start": 180
+    },
+    {
+      "area": "factory",
+      "pivot": [
+        28,
+        26
+      ],
+      "length": 3,
+      "speed": 80,
+      "start": 90
+    }
+  ],
+  "_production": "A destroyed part is made again by using its stations IN ORDER (E at each). A persistent step (the chrono-alloy mould) survives every loop once done.",
+  "production": [
+    {
+      "area": "factory",
+      "part": "1",
+      "steps": [
+        {
+          "id": "mould",
+          "name": "Mould press",
+          "tile": [
+            40,
+            2
+          ],
+          "persistent": true,
+          "done_message": "A chrono-alloy mould. It won't rewind with the loop.",
+          "puzzle": {
+            "type": "dial",
+            "title": "Mould press",
+            "prompt": "Cast a mould in the part's shape",
+            "options": [
+              "Disc",
+              "Bar",
+              "Ring",
+              "Cone"
+            ],
+            "answer": "Bar",
+            "wrong_message": "Wrong shape: the mould is scrap.",
+            "fail_reason": "The press jams! Alarm!"
+          }
+        },
+        {
+          "id": "temper",
+          "name": "Temper bath",
+          "tile": [
+            44,
+            2
+          ],
+          "done_message": "The alloy is tempered.",
+          "puzzle": {
+            "type": "dial",
+            "title": "Temper bath",
+            "prompt": "Temperature for chrono-alloy",
+            "options": [
+              "450",
+              "650",
+              "850",
+              "1050"
+            ],
+            "answer": "650",
+            "wrong_message": "The alloy cracks.",
+            "fail_reason": "The bath boils over! Alarm!"
+          }
+        },
+        {
+          "id": "pour",
+          "name": "Pour station",
+          "tile": [
+            42,
+            6
+          ],
+          "done_message": "You pour the alloy into the mould."
+        }
+      ]
+    }
+  ],
+  "_pages": "Torn blueprint pages: walk over one to find it (saved for good). 'strip' = which strip of the blueprint it is.",
+  "pages": [
+    {
+      "area": "factory",
+      "tile": [
+        25,
+        10
+      ],
+      "strip": 0
+    },
+    {
+      "area": "factory",
+      "tile": [
+        3,
+        12
+      ],
+      "strip": 1
+    },
+    {
+      "area": "factory",
+      "tile": [
+        20,
+        27
+      ],
+      "strip": 2
+    },
+    {
+      "area": "factory",
+      "tile": [
+        45,
+        1
+      ],
+      "strip": 3
+    }
+  ],
+  "locks": [
+    {
+      "area": "factory",
+      "door": [
+        [
+          32,
+          21
+        ]
+      ],
+      "open_message": "The emitter vault unlocks",
+      "puzzle": {
+        "type": "code",
+        "title": "Emitter vault",
+        "password": "FE12B",
+        "wrong_message": "Wrong part number.",
+        "fail_reason": "Security lockdown!"
+      }
+    },
+    {
+      "area": "factory",
+      "door": [
+        [
+          43,
+          26
+        ],
+        [
+          44,
+          26
+        ]
+      ],
+      "station": [
+        22,
+        11
+      ],
+      "open_message": "The fabricator reads the blueprint: the capacitor bay opens",
+      "puzzle": {
+        "type": "blueprint",
+        "title": "Capacitor blueprint",
+        "strips": [
+          {
+            "digit": "7",
+            "lines": [
+              [
+                40,
+                90
+              ],
+              [
+                180,
+                150
+              ]
+            ]
+          },
+          {
+            "digit": "3",
+            "lines": [
+              [
+                90,
+                60
+              ],
+              [
+                150,
+                190
+              ]
+            ]
+          },
+          {
+            "digit": "9",
+            "lines": [
+              [
+                60,
+                120
+              ],
+              [
+                190,
+                100
+              ]
+            ]
+          },
+          {
+            "digit": "1",
+            "lines": [
+              [
+                120,
+                50
+              ],
+              [
+                100,
+                170
+              ]
+            ]
+          }
+        ],
+        "start": [
+          2,
+          0,
+          3,
+          1
+        ]
+      }
+    }
+  ],
+  "terminals": [
+    {
+      "area": "factory",
+      "tile": [
+        20,
+        10
+      ],
+      "title": "Design document: Field emitter",
+      "pages": [
+        [
+          "FIELD EMITTER - DESIGN DOCUMENT",
+          "",
+          "Part numbers:  FE-[coil turns]-[voltage class]",
+          "",
+          "Coil turns:     14",
+          "Voltage class:  B",
+          "",
+          "Approved for HELIOS-7."
+        ]
+      ]
+    },
+    {
+      "area": "factory",
+      "tile": [
+        40,
+        6
+      ],
+      "title": "Production log",
+      "pages": [
+        [
+          "BATCH 44 - CHRONO-ALLOY INGOT",
+          "",
+          "1. Melted ........ done",
+          "2. Alloyed ....... done",
+          "3. Tempered ...... NOT DONE (power cut)",
+          "4. Poured ........ NOT DONE",
+          "",
+          "Pour into a chrono-alloy mould shaped like the part."
+        ]
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "area": "factory",
+      "tile": [
+        45,
+        6
+      ],
+      "picture": "flask",
+      "title": "A process chart on the wall:",
+      "text": "TEMPERING: hold chrono-alloy at 650 degrees.\nHotter and it cracks. Cooler and it won't keep its shape."
+    },
+    {
+      "area": "factory",
+      "tile": [
+        6,
+        18
+      ],
+      "picture": "note",
+      "title": "An engineer's handwritten note:",
+      "text": "Someone edited the emitter design document. 14 coil turns is WRONG:\nit only works with 12. Whoever did this wanted HELIOS-7 to fail.\nVault codes are part numbers without the dashes."
+    },
+    {
+      "area": "factory",
+      "tile": [
+        31,
+        20
+      ],
+      "picture": "note",
+      "title": "A scorched label on the vault:",
+      "text": "FE - ?? - B"
+    }
   ]
 }

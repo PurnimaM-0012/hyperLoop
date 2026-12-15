@@ -12,6 +12,8 @@
 #   mix   mix chemicals in the right amounts
 #   lens  turn mirrors so a light beam reaches a sensor
 #   flow  open and shut valves to route coolant and power
+#   dial  pick one setting from a list (production steps, Step 18)
+#   blueprint  put torn strips in order so their lines join up
 # A Terminal is a readable screen of pages (it can't be failed).
 #
 # Every puzzle has the same three methods, like a scene:
@@ -413,6 +415,139 @@ class FlowPuzzle(Puzzle):
                     "Arrows: choose valve   Space: open/shut   Enter: open the flow   Esc: step back")
 
 
+# ---------------- dial (pick one setting) ----------------
+
+class DialPuzzle(Puzzle):
+    """One setting to choose from a list (a mould shape, a temperature).
+    The right choice comes from a clue somewhere in the level."""
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.prompt = data["prompt"]
+        self.options = data["options"]
+        self.answer = data["answer"]
+        self.reset()
+
+    def reset(self):
+        super().reset()
+        self.choice = 0
+
+    def handle_event(self, event):
+        if event.key == pygame.K_ESCAPE:
+            return "close"
+        if event.key in (pygame.K_LEFT, pygame.K_a, pygame.K_UP, pygame.K_w):
+            self.choice = (self.choice - 1) % len(self.options)
+            self.message = ""
+        elif event.key in (pygame.K_RIGHT, pygame.K_d, pygame.K_DOWN, pygame.K_s):
+            self.choice = (self.choice + 1) % len(self.options)
+            self.message = ""
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            if self.options[self.choice] == self.answer:
+                return "correct"
+            return self.wrong()
+        return None
+
+    def draw(self, screen, fonts):
+        panel = draw_panel(screen, fonts, self.title, (620, 300))
+        prompt = fonts["small"].render(self.prompt, True, settings.DIM_TEXT)
+        screen.blit(prompt, prompt.get_rect(midtop=(panel.centerx, panel.top + 62)))
+        width = 120
+        left = panel.centerx - len(self.options) * width // 2
+        for i, option in enumerate(self.options):
+            box = pygame.Rect(left + i * width + 8, panel.top + 110, width - 16, 56)
+            pygame.draw.rect(screen, settings.KEYPAD_KEY, box, border_radius=6)
+            if i == self.choice:
+                pygame.draw.rect(screen, settings.HIGHLIGHT, box, width=3, border_radius=6)
+            label = fonts["medium"].render(option, True, settings.TEXT)
+            screen.blit(label, label.get_rect(center=box.center))
+        draw_footer(screen, fonts, panel, self.message, self.tries_left,
+                    "Left/Right: choose   Enter: set it   Esc: step back")
+
+
+# ---------------- blueprint (torn strips) ----------------
+
+class BlueprintPuzzle(Puzzle):
+    """A blueprint torn into vertical strips. Each strip has circuit lines
+    running across it; in the right order, every line leaving one strip's
+    right edge carries on at the same height on the next strip's left edge.
+    Pages are found around the level; you need them all first.
+    It's research, so wrong orders cost nothing: they just don't line up."""
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.strips = data["strips"]          # in the CORRECT order
+        self.start = data["start"]            # the shuffled order the table starts in
+        self.found = len(self.strips)         # set by the scene: how many pages you've found
+        self.reset()
+
+    def reset(self):
+        super().reset()
+        self.order = list(self.start)         # which strip is in each slot
+        self.selected = 0
+
+    def lines_up(self, order):
+        """True if every neighbouring pair of strips joins up."""
+        for a, b in zip(order, order[1:]):
+            right = sorted(line[1] for line in self.strips[a]["lines"])
+            left = sorted(line[0] for line in self.strips[b]["lines"])
+            if right != left:
+                return False
+        return True
+
+    def handle_event(self, event):
+        if event.key == pygame.K_ESCAPE:
+            return "close"
+        if self.found < len(self.strips):
+            return None  # nothing to arrange until every page is found
+        count = len(self.order)
+        if event.key in (pygame.K_LEFT, pygame.K_a):
+            self.selected = (self.selected - 1) % count
+        elif event.key in (pygame.K_RIGHT, pygame.K_d):
+            self.selected = (self.selected + 1) % count
+        elif event.key == pygame.K_SPACE:
+            # Swap the chosen strip with the one to its right.
+            i, j = self.selected, (self.selected + 1) % count
+            self.order[i], self.order[j] = self.order[j], self.order[i]
+            self.selected = j
+            self.message = ""
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            if self.lines_up(self.order):
+                return "correct"
+            self.message = "The lines don't join up."
+        return None
+
+    def draw(self, screen, fonts):
+        panel = draw_panel(screen, fonts, self.title, (640, 420))
+        if self.found < len(self.strips):
+            text = f"Only {self.found} of {len(self.strips)} pages found. Search the factory."
+            line = fonts["small"].render(text, True, settings.TIMER_WARNING)
+            screen.blit(line, line.get_rect(center=panel.center))
+            keys = fonts["small"].render("Esc: step back", True, settings.DIM_TEXT)
+            screen.blit(keys, keys.get_rect(midbottom=(panel.centerx, panel.bottom - 10)))
+            return
+        width, height = 110, 230
+        left = panel.centerx - len(self.order) * width // 2
+        top = panel.top + 60
+        for slot, strip_index in enumerate(self.order):
+            strip = self.strips[strip_index]
+            box = pygame.Rect(left + slot * width, top, width, height)
+            pygame.draw.rect(screen, settings.BLUEPRINT, box)
+            for start_y, end_y in strip["lines"]:
+                pygame.draw.line(screen, settings.BLUEPRINT_LINE,
+                                 (box.left, top + start_y), (box.right, top + end_y), 3)
+            digit = fonts["big"].render(strip["digit"], True, settings.BLUEPRINT_LINE)
+            screen.blit(digit, digit.get_rect(center=(box.centerx, top + height // 2)))
+            colour = settings.HIGHLIGHT if slot == self.selected else settings.BACKGROUND
+            pygame.draw.rect(screen, colour, box, width=3)
+        info = self.message or "Match the lines across the torn edges"
+        colour = settings.TIMER_WARNING if self.message else settings.DIM_TEXT
+        line = fonts["small"].render(info, True, colour)
+        screen.blit(line, line.get_rect(midbottom=(panel.centerx, panel.bottom - 34)))
+        keys = fonts["small"].render("Left/Right: choose   Space: swap with next   Enter: check   Esc: back",
+                                     True, settings.DIM_TEXT)
+        screen.blit(keys, keys.get_rect(midbottom=(panel.centerx, panel.bottom - 10)))
+
+
 # ---------------- terminals and locks ----------------
 
 class Terminal:
@@ -452,7 +587,15 @@ class Terminal:
         pygame.draw.rect(screen, settings.WIN, screen_box.inflate(-8, -8), width=1)
 
 
-PUZZLE_TYPES = {"code": CodePuzzle, "mix": MixPuzzle, "lens": LensPuzzle, "flow": FlowPuzzle}
+PUZZLE_TYPES = {"code": CodePuzzle, "mix": MixPuzzle, "lens": LensPuzzle, "flow": FlowPuzzle,
+                "dial": DialPuzzle, "blueprint": BlueprintPuzzle}
+
+
+def make_puzzle(data):
+    kind = data["type"]
+    if kind not in PUZZLE_TYPES:
+        raise ValueError(f"unknown puzzle type '{kind}' (use one of {sorted(PUZZLE_TYPES)})")
+    return PUZZLE_TYPES[kind](data)
 
 
 class Lock:
@@ -464,11 +607,16 @@ class Lock:
         self.open_message = data.get("open_message", "The door unlocks")
         # Something extra that happens when it's solved, e.g. "cool_reactor".
         self.effect = data.get("effect")
-        kind = data["puzzle"]["type"]
-        if kind not in PUZZLE_TYPES:
-            raise ValueError(f"unknown puzzle type '{kind}' (use one of {sorted(PUZZLE_TYPES)})")
-        self.puzzle = PUZZLE_TYPES[kind](data["puzzle"])
+        self.puzzle = make_puzzle(data["puzzle"])
+        # Usually you work the puzzle at the door itself. A lock can instead
+        # have a separate "station" (like a drafting table) that opens a
+        # door somewhere else.
+        self.station = tile_rect(*data["station"]) if "station" in data else None
         self.reset()
+
+    def reach_rects(self):
+        """Where you stand to work this lock: the station, or the door."""
+        return [self.station] if self.station else self.doors
 
     def reset(self):
         self.is_open = False
@@ -481,7 +629,17 @@ class Lock:
             box = camera.to_screen(door)
             pygame.draw.rect(screen, settings.DOOR, box)
             pygame.draw.rect(screen, settings.BACKGROUND, box, width=2)
-        # The lock's panel: a small box with a red light, on the last door tile.
-        panel = camera.to_screen(self.doors[-1]).inflate(-18, -14)
-        pygame.draw.rect(screen, settings.KEYPAD_KEY, panel)
-        pygame.draw.circle(screen, settings.LASER, panel.center, 2)
+        # The lock's panel: a small box with a red light, on the last door
+        # tile (unless the puzzle is worked at a separate station).
+        if self.station is None:
+            panel = camera.to_screen(self.doors[-1]).inflate(-18, -14)
+            pygame.draw.rect(screen, settings.KEYPAD_KEY, panel)
+            pygame.draw.circle(screen, settings.LASER, panel.center, 2)
+
+    def draw_station(self, screen, camera):
+        """A drafting table, for locks worked away from their door."""
+        if self.station is None:
+            return
+        table = camera.to_screen(self.station).inflate(-4, -10)
+        pygame.draw.rect(screen, settings.BLUEPRINT, table, border_radius=3)
+        pygame.draw.rect(screen, settings.BLUEPRINT_LINE, table, width=1, border_radius=3)

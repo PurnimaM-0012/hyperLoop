@@ -38,6 +38,7 @@ import pygame
 import settings
 from machine import Machine, Part
 from factory import BELT_DIRECTIONS, Press, RobotArm
+from production import Page, ProductionChain
 from puzzles import Lock, Terminal
 from traps import MirrorStand, PoliceBot, RopePost, group_lasers, laser_next_to
 from utilities import Utility
@@ -450,6 +451,19 @@ class Level:
                 raise ValueError(f"{source}: every D on the '{area.name}' map needs a lock in \"locks\"")
         self.terminals = [Terminal(info, info.get("area", self.start_area))
                           for info in data.get("terminals", [])]
+
+        # --- Making destroyed parts again (Step 18): production chains, and
+        # torn blueprint pages to find. A part made by a chain doesn't exist
+        # until its chain is finished (see LevelScene.setup_production).
+        self.production = [ProductionChain(info, level_id, info.get("area", self.start_area))
+                           for info in data.get("production", [])]
+        symbols = {part.symbol for part in self.parts}
+        for chain in self.production:
+            if chain.part_symbol not in symbols:
+                raise ValueError(f"{source}: production makes part '{chain.part_symbol}', "
+                                 f"which isn't on the map")
+        self.pages = [Page(info, level_id, info.get("area", self.start_area))
+                      for info in data.get("pages", [])]
 
     def portal_arrival(self, area_name):
         """Where the player lands when arriving in an area through its portal."""

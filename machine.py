@@ -13,6 +13,7 @@ class Part:
     ON_GROUND = "on_ground"
     CARRIED = "carried"
     INSTALLED = "installed"
+    UNMADE = "unmade"  # destroyed: it has to be made again this loop (production.py)
 
     # Bag item details (see bag.py): parts are loop items, so a loop reset
     # takes them out of the bag and sends them home.
