@@ -11,6 +11,7 @@
 #   code  a keypad: type a code (letters and numbers)
 #   mix   mix chemicals in the right amounts
 #   lens  turn mirrors so a light beam reaches a sensor
+#   flow  open and shut valves to route coolant and power
 # A Terminal is a readable screen of pages (it can't be failed).
 #
 # Every puzzle has the same three methods, like a scene:
@@ -300,6 +301,118 @@ class LensPuzzle(Puzzle):
                     "Arrows: choose mirror   Space: turn it   Enter: fire   Esc: step back")
 
 
+# ---------------- flow (valves and switches) ----------------
+
+class FlowPuzzle(Puzzle):
+    """A diagram of pipes (coolant) and wires (power) with numbered valves.
+    Each FLOW spreads from its source along its own kind of pipe, through
+    every open valve. You win when every flow reaches its goal and none
+    reaches a place it must avoid. A node listed in a flow's "needs" only
+    lets that flow through if another flow reaches it too (the pump only
+    moves coolant when it has power)."""
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.nodes = {name: tuple(pos) for name, pos in data["nodes"].items()}
+        # Each pipe: [from, to, kind, valve number or None (always open)]
+        self.pipes = [(a, b, kind, valve) for a, b, kind, valve in data["pipes"]]
+        self.flows = data["flows"]
+        self.valves = sorted({valve for *_, valve in self.pipes if valve is not None})
+        self.reset()
+
+    def reset(self):
+        super().reset()
+        self.open = {valve: False for valve in self.valves}  # every valve starts shut
+        self.selected = 0
+        self.reached = {}  # flow name -> nodes it reached on the last try (shown after a miss)
+
+    def spread(self, flow, reached_so_far):
+        """Every node one flow reaches: a 'flood fill' along open pipes of its kind."""
+        needs = flow.get("needs", {})
+        seen = {flow["source"]}
+        to_visit = [flow["source"]]
+        while to_visit:
+            node = to_visit.pop()
+            for a, b, kind, valve in self.pipes:
+                if kind != flow["kind"] or (valve is not None and not self.open[valve]):
+                    continue
+                for here, there in ((a, b), (b, a)):  # pipes work both ways
+                    if here != node or there in seen:
+                        continue
+                    other = needs.get(there)
+                    if other and there not in reached_so_far.get(other, set()):
+                        continue  # e.g. the pump has no power: coolant can't pass
+                    seen.add(there)
+                    to_visit.append(there)
+        return seen
+
+    def check(self):
+        """Run every flow in order. Returns True if all are right."""
+        self.reached = {}
+        good = True
+        for flow in self.flows:
+            seen = self.spread(flow, self.reached)
+            self.reached[flow["name"]] = seen
+            if flow["goal"] not in seen or any(place in seen for place in flow.get("avoid", [])):
+                good = False
+        return good
+
+    def handle_event(self, event):
+        if event.key == pygame.K_ESCAPE:
+            return "close"
+        if event.key in (pygame.K_LEFT, pygame.K_a, pygame.K_UP, pygame.K_w):
+            self.selected = (self.selected - 1) % len(self.valves)
+        elif event.key in (pygame.K_RIGHT, pygame.K_d, pygame.K_DOWN, pygame.K_s):
+            self.selected = (self.selected + 1) % len(self.valves)
+        elif event.key == pygame.K_SPACE:
+            valve = self.valves[self.selected]
+            self.open[valve] = not self.open[valve]
+            self.reached, self.message = {}, ""
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            if self.check():
+                return "correct"
+            return self.wrong()
+        return None
+
+    def draw(self, screen, fonts):
+        panel = draw_panel(screen, fonts, self.title, (660, 520))
+        cell = 66
+        left, top = panel.left + 50, panel.top + 70
+
+        def point(name):
+            col, row = self.nodes[name]
+            return pygame.Vector2(left + col * cell, top + row * cell)
+
+        for a, b, kind, valve in self.pipes:
+            colour = settings.PIPE_COOLANT if kind == "coolant" else settings.PIPE_POWER
+            pygame.draw.line(screen, colour, point(a), point(b), 6 if kind == "coolant" else 3)
+        # After a wrong try, ring every node each flow reached, so you can see what went wrong.
+        for flow in self.flows:
+            colour = settings.PIPE_COOLANT if flow["kind"] == "coolant" else settings.PIPE_POWER
+            for name in self.reached.get(flow["name"], ()):
+                pygame.draw.circle(screen, colour, point(name), 20, width=3)
+        for name in self.nodes:
+            centre = point(name)
+            if name.islower():  # a junction: just a dot
+                pygame.draw.circle(screen, settings.TEXT, centre, 5)
+                continue
+            label = fonts["small"].render(name, True, settings.TEXT)
+            box = label.get_rect(center=centre).inflate(14, 10)
+            pygame.draw.rect(screen, settings.KEYPAD_KEY, box, border_radius=4)
+            screen.blit(label, label.get_rect(center=centre))
+        for i, valve in enumerate(self.valves):
+            a, b = next((a, b) for a, b, _, v in self.pipes if v == valve)
+            centre = (point(a) + point(b)) / 2
+            colour = settings.WIN if self.open[valve] else settings.TIMER_WARNING
+            pygame.draw.circle(screen, colour, centre, 12)
+            if i == self.selected:
+                pygame.draw.circle(screen, settings.HIGHLIGHT, centre, 16, width=3)
+            number = fonts["small"].render(str(valve), True, settings.BACKGROUND)
+            screen.blit(number, number.get_rect(center=centre))
+        draw_footer(screen, fonts, panel, self.message, self.tries_left,
+                    "Arrows: choose valve   Space: open/shut   Enter: open the flow   Esc: step back")
+
+
 # ---------------- terminals and locks ----------------
 
 class Terminal:
@@ -339,7 +452,7 @@ class Terminal:
         pygame.draw.rect(screen, settings.WIN, screen_box.inflate(-8, -8), width=1)
 
 
-PUZZLE_TYPES = {"code": CodePuzzle, "mix": MixPuzzle, "lens": LensPuzzle}
+PUZZLE_TYPES = {"code": CodePuzzle, "mix": MixPuzzle, "lens": LensPuzzle, "flow": FlowPuzzle}
 
 
 class Lock:
@@ -349,6 +462,8 @@ class Lock:
         self.area = area
         self.doors = [tile_rect(col, row) for col, row in data["door"]]
         self.open_message = data.get("open_message", "The door unlocks")
+        # Something extra that happens when it's solved, e.g. "cool_reactor".
+        self.effect = data.get("effect")
         kind = data["puzzle"]["type"]
         if kind not in PUZZLE_TYPES:
             raise ValueError(f"unknown puzzle type '{kind}' (use one of {sorted(PUZZLE_TYPES)})")

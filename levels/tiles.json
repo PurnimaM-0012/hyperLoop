@@ -14,5 +14,8 @@
   "o": {"name": "mirror stand", "solid": false, "colour": [95, 105, 120]},
   "r": {"name": "rope post", "solid": false, "colour": [120, 90, 55]},
   "+": {"name": "robot charging station", "solid": false, "colour": [60, 80, 110]},
+  "z": {"name": "radiation zone", "solid": false, "colour": [70, 80, 40]},
+  "%": {"name": "steam vent (the grate; the game draws the bursts)", "solid": false, "colour": [80, 76, 70]},
+  "f": {"name": "basement channel that floods with coolant", "solid": false, "colour": [40, 48, 55]},
   "D": {"name": "locked door (solid until its keypad code is entered; the game draws it)", "solid": false, "colour": [34, 31, 28]}
 }

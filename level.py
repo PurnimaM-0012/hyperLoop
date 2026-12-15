@@ -14,6 +14,8 @@
 # Traps (Step 13, see traps.py): 'l' laser beam, 'o' mirror stand,
 # '~' poisonous moat, 'r' rope post. Police robots and utilities are listed
 # in the level file ("robots" and "utilities"), not drawn on the map.
+# Plant hazards (Step 16, see hazards.py): 'z' radiation zone, '%' steam vent,
+# 'f' basement that floods. A level's "reactor" and "flood_after" set the timers.
 # 'D' is a locked door. The level file's "locks" say which puzzle opens
 # which door tiles (see puzzles.py); "terminals" are computers you can read.
 # The level file can also hold "hints" (drawings on walls) and "intro"
@@ -41,6 +43,7 @@ PORTAL = "P"
 FINISH_LINE = "="
 LASER, MIRROR_STAND, MOAT, ROPE_POST = "l", "o", "~", "r"
 LOCKED_DOOR = "D"
+RADIATION, STEAM_VENT, FLOOD = "z", "%", "f"
 
 
 def level_path(level_id):
@@ -114,6 +117,8 @@ class Track:
       "waypoints"     [column, row] points along the racing line, in order,
                       that rivals steer towards (see rival.py)
       "crates"        [column, row] of each mystery weapon crate (weapons.py)
+      "steam"         steam bursts that hide the road (Step 16): a rect of tiles,
+                      covered for "on" seconds of every "cycle", from "offset"
     """
 
     def __init__(self, track_id):
@@ -150,6 +155,16 @@ class Track:
         self.waypoints = data.get("waypoints", [])
         self.crates = [(col * size + size / 2, row * size + size / 2)
                        for col, row in data.get("crates", [])]
+        self.steam = []
+        for burst in data.get("steam", []):
+            left, top, right, bottom = burst["rect"]
+            rect = pygame.Rect(left * size, top * size, (right - left + 1) * size, (bottom - top + 1) * size)
+            self.steam.append((rect, burst["cycle"], burst["on"], burst["offset"]))
+
+    def steam_showing(self, race_time):
+        """The steam rects covering the road right now."""
+        return [rect for rect, cycle, on, offset in self.steam
+                if (race_time - offset) % cycle < on]
         if self.rival_starts and len(self.waypoints) < 2:
             raise ValueError(f"{file_name}: rivals need at least 2 \"waypoints\" to follow")
 
@@ -179,6 +194,9 @@ class Area:
         laser_tiles, stand_tiles, post_tiles = [], [], []
         self.moat = set()        # a set makes "is this tile in the moat?" instant
         self.door_tiles = []     # rects of the 'D' tiles: solid until the keypad opens them
+        self.radiation = set()   # Step 16 hazards, as (column, row)
+        self.vents = []
+        self.flood = set()
 
         # The map never changes while playing, so we draw it ONCE onto this
         # surface and just copy that picture every frame.
@@ -218,6 +236,12 @@ class Area:
                     post_tiles.append((column, row))
                 elif symbol == LOCKED_DOOR:
                     self.door_tiles.append(tile_rect)
+                elif symbol == RADIATION:
+                    self.radiation.add((column, row))
+                elif symbol == STEAM_VENT:
+                    self.vents.append((column, row))
+                elif symbol == FLOOD:
+                    self.flood.add((column, row))
 
                 if tile_symbol not in tile_types:
                     raise ValueError(f"{where}: unknown symbol '{symbol}'. "
@@ -384,6 +408,11 @@ class Level:
             here = pygame.Rect(col * settings.TILE_SIZE, row * settings.TILE_SIZE,
                                settings.TILE_SIZE, settings.TILE_SIZE)
             self.utilities.append(make_utility(level_id, info, centred_in(here, settings.UTILITY_SIZE), area))
+
+        # --- The reactor (a second timer) and when the basement floods
+        # (Step 16), both optional: only the Nuclear Plant has them.
+        self.reactor = data.get("reactor")
+        self.flood_after = data.get("flood_after")
 
         # --- The start sequence and wall hints (Step 14), both optional.
         self.intro = data.get("intro")

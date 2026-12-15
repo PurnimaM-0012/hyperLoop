@@ -37,7 +37,7 @@ START_LOOP_DURATION = 80  # seconds in the first loop (1 min 20 s, from the desi
 START_BAG_CAPACITY = 1    # bag slots at the start of a new game
 BAG_SLOTS_PER_LEVEL = 1   # extra slots for each level cleared (subject to change)
 # Fixed level order = file names in levels/ (prison -> levels/prison.json).
-LEVEL_ORDER = ["prison", "research_facility"]
+LEVEL_ORDER = ["prison", "research_facility", "nuclear_plant"]
 
 # --- Racing rules (Step 10) ---
 RACE_SHARE = 0.4  # the race is the last 40% of the loop: 32 s of an 80 s loop
@@ -101,6 +101,14 @@ UTILITY_SIZE = 14           # pixels
 # --- Start sequence and keypad (Step 14) ---
 NPC_SPEED = 220             # pixels per second: how fast the prisoner runs off
 PUZZLE_TRIES = 3            # wrong answers at a lock (keypad, mix, lens) before the loop resets
+
+# --- Nuclear Plant hazards (Step 16) ---
+RADIATION_LIMIT = 3.0       # seconds of radiation before you collapse (the loop resets)
+RADIATION_RECOVERY = 0.75   # dose that drains away per second outside a zone
+VENT_CYCLE = 3.0            # a steam vent bursts once every 3 s...
+VENT_ON_TIME = 1.0          # ...for 1 s...
+VENT_WAVE = 0.35            # ...a little later for each column to the right (a wave)
+REACTOR_COOLING = 15        # % per second the reactor cools once the coolant is routed
 
 # --- Time loop ---
 WARNING_TIME = 10         # the timer turns red at or below this many seconds
@@ -183,3 +191,8 @@ FINGERPRINT = (120, 115, 105)  # smudges on the keys that are in the code
 HINT_DRAWING = (215, 200, 160) # drawings scratched on walls
 SAMPLE_JAR = (150, 110, 170)   # sample jars on the optical bench
 TERMINAL = (30, 50, 45)        # a lab computer screen
+RADIATION_GLOW = (190, 230, 60)  # the pulsing glow over radiation zones
+STEAM = (225, 228, 232)        # steam bursts (vents, and over the Cooling Ring track)
+COOLANT_FLOOD = (60, 150, 190) # the flooded basement
+PIPE_COOLANT = (70, 140, 220)  # valve puzzle: coolant pipes...
+PIPE_POWER = (230, 200, 60)    # ...and power wires

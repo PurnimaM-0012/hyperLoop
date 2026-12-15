@@ -42,7 +42,8 @@ Debug keys: R reset loop, B +1 bag slot.
 | `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, trap tiles (`l` laser, `o` mirror stand, `~` moat, `r` rope post), `robots` and `utilities`, each level's `track` (null = no race) and `loop_cap`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
 | `traps.py` | Prison traps: `LaserGroup` + `MirrorStand`, the moat + `RopePost` bridges, `PoliceBot` (patrol route, 4-tile 60-degree view cone, line of sight, EMP stun) |
 | `story.py` | `Intro` (start sequence: an NPC wakes you, names HELIOS-7, flees; a police bot's light in the distance), wall-drawing hints (sun, flask, light) |
-| `puzzles.py` | `Lock` (door tiles + puzzle) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), plus readable `Terminal`s; 3 wrong = loop resets |
+| `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), plus readable `Terminal`s; 3 wrong = loop resets |
+| `hazards.py` | Nuclear Plant hazards: `Dosimeter` (radiation `z` tiles), steam vents (`%`, bursting in a wave), the flooding basement (`f`), and the `Reactor` temperature (the second timer) |
 | `utilities.py` | `Utility` bag item: owned for good once picked up (in `Progress.utilities`), back in the bag every loop, single-use per loop |
 | `levels/` | Level files, `areas/` maps, and `tiles.json` (the tile legend: symbol -> solid, colour, image) |
 | `player.py` | Movement with `dt`, axis-by-axis wall collision, `teleport()` |
@@ -87,6 +88,12 @@ Facility: subject files on a terminal give the pump vault code 104; an optical b
 4 mirrors, one right answer: \ \ / /) opens the Lens array room; a whiteboard formula
 (R2 B4 G3) for the coolant mixer opens both Cryo cell doors. The Prison keypad is now a lock;
 the dead robot was removed.
+Step 16 done: Level 3, the Nuclear Plant (machine room + 48 x 30 plant). Control rod behind
+radiation (hot corridor, safe nook, hot store: you must rest in the nook); Steam regulator past
+a basement that floods at 25 s and a band of steam vents; Core coupling behind the valve
+puzzle (open 1 3 5 6), which also cools the reactor and stops the flood. Reactor meltdown at
+55 s of loop time unless cooled. Race track: the Cooling Ring, with steam bursts hiding the road.
+Fix: a loop reset while a puzzle is open no longer crashes the game.
 Next: to be decided with the owner (town movement: sneak/dash; NPCs; the language puzzles;
 levels after the Research Facility). Later: repairs/fuel/salvage. See the design doc.
 

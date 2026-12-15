@@ -22,6 +22,7 @@ from player import Player
 from rival import RivalDriver
 from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
+from hazards import Dosimeter, Reactor, draw_flood, draw_radiation, draw_vents, tile_of, vent_is_bursting
 from level import load_owned_utility
 from story import Intro, draw_hint_picture, draw_text_box, hint_near
 from traps import in_moat
@@ -277,6 +278,11 @@ class LevelScene:
         # level (LOOP state: doors lock again every loop). 'active' is the
         # puzzle or terminal on screen while in the PUZZLE state.
         self.intro = Intro(self.level.intro) if self.level.intro else None
+        # The Nuclear Plant's hazards (Step 16), LOOP state like the rest.
+        self.dosimeter = Dosimeter()
+        self.reactor = Reactor(self.level.reactor) if self.level.reactor else None
+        self.coolant_routed = False  # the valve puzzle solved: no flood, reactor cools
+        self.loop_elapsed = 0.0      # seconds since this loop began (vents, flood)
         self.active = None
         self.active_lock = None
         if self.intro:
@@ -334,6 +340,15 @@ class LevelScene:
         for terminal in self.level.terminals:
             terminal.reset()
         self.active = self.active_lock = None
+        self.dosimeter.reset()
+        if self.reactor:
+            self.reactor.reset()
+        self.coolant_routed = False
+        self.loop_elapsed = 0.0
+        # A new loop always starts in normal play, even if the old one ended
+        # while a puzzle was open (time ran out, a meltdown, a robot saw you).
+        # Otherwise the scene would still think a puzzle is on screen.
+        self.state = LevelScene.PLAYING
         if self.intro:
             # Every loop starts the same way: the prisoner wakes you.
             self.intro.reset()
@@ -457,7 +472,18 @@ class LevelScene:
         for robot in self.robots_here():
             if robot.touches(player_box) or robot.sees(player_box, area.walls):
                 return "A police robot spotted you!"
+        standing_on = tile_of(player_box.center)
+        if standing_on in area.vents and vent_is_bursting(standing_on[0], self.loop_elapsed):
+            return "Scalded by a steam vent!"
+        if self.flooded() and standing_on in area.flood:
+            return "Swept away by the coolant flood!"
         return None
+
+    def flooded(self):
+        """Has the leaking coolant flooded the basement yet this loop?"""
+        if self.level.flood_after is None or self.coolant_routed:
+            return False
+        return self.loop_elapsed >= self.level.flood_after
 
     def use_portal(self):
         """Travel to the other area when the player stands on a portal."""
@@ -555,6 +581,10 @@ class LevelScene:
                 self.state = LevelScene.PLAYING
             elif result == "correct":
                 self.active_lock.is_open = True
+                if self.active_lock.effect == "cool_reactor":
+                    self.coolant_routed = True
+                    if self.reactor:
+                        self.reactor.cooled = True
                 self.state = LevelScene.PLAYING
                 self.show_message(self.active_lock.open_message, settings.WIN)
             elif result == "fail":
@@ -629,6 +659,14 @@ class LevelScene:
                 post.update(dt)
             caught = self.check_traps()
 
+            # The plant's hazards (Step 16).
+            self.loop_elapsed += dt
+            standing_on = tile_of(self.player.rect.center)
+            if self.dosimeter.update(dt, standing_on in self.area.radiation):
+                caught = caught or "Radiation sickness! You collapse."
+            if self.reactor and self.reactor.update(dt):
+                caught = caught or "MELTDOWN! The reactor explodes."
+
             if caught:
                 self.reset_loop(reason=caught)
             elif level.machine.is_complete():
@@ -688,6 +726,9 @@ class LevelScene:
         for part in level.parts:
             if part.area == self.area_name:
                 part.draw(screen, camera)
+        draw_radiation(screen, camera, area.radiation, self.elapsed)
+        draw_vents(screen, camera, area.vents, self.loop_elapsed)
+        draw_flood(screen, camera, area.flood, self.flooded(), self.elapsed)
         self.draw_traps(screen)
         self.draw_doors_and_hints(screen)
         for utility in self.all_utilities():
@@ -707,6 +748,7 @@ class LevelScene:
 
         # SCREEN things (they don't scroll): the HUD and the overlays.
         self.draw_hud(screen)
+        self.draw_plant_meters(screen)
         if self.state == LevelScene.PLAYING:
             hint = hint_near(player.rect, self.hints_here())
             if hint:
@@ -723,6 +765,24 @@ class LevelScene:
             message = self.game.fonts["medium"].render(self.message_text, True, self.message_colour)
             centre = (settings.SCREEN_WIDTH // 2, settings.SCREEN_HEIGHT // 2 - 100)
             screen.blit(message, message.get_rect(center=centre))
+
+    def draw_plant_meters(self, screen):
+        """Just under the HUD: the reactor's temperature (the second timer),
+        and your radiation dose while you have any."""
+        fonts = self.game.fonts
+        y = settings.HUD_HEIGHT + 8
+        if self.reactor:
+            self.reactor.draw(screen, fonts, (16, y))
+            y += 26
+        if self.dosimeter.dose > 0:
+            label = fonts["small"].render("Radiation", True, settings.TEXT)
+            screen.blit(label, (16, y))
+            bar = pygame.Rect(16 + label.get_width() + 10, y + 4, 160, 12)
+            pygame.draw.rect(screen, settings.HUD_BAR, bar.inflate(4, 4))
+            filled = bar.copy()
+            filled.width = round(bar.width * self.dosimeter.share())
+            colour = settings.TIMER_WARNING if self.dosimeter.share() > 0.6 else settings.RADIATION_GLOW
+            pygame.draw.rect(screen, colour, filled)
 
     def draw_doors_and_hints(self, screen):
         camera = self.camera
@@ -881,6 +941,7 @@ class RaceScene:
         # number of checkpoints, that car's next crossing of the line wins.
         # A dictionary can use any object as a key, here each Car.
         self.next_checkpoint = {car: 0 for car in self.all_cars()}
+        self.race_time = 0.0  # seconds since the start (for the steam bursts)
         self.state = RaceScene.RACING
         self.lost_reason = ""
         self.bonus = 0
@@ -1020,6 +1081,7 @@ class RaceScene:
         return felt
 
     def update(self, dt):
+        self.race_time += dt
         racing = (self.state == RaceScene.RACING)
         if racing:
             self.time_left -= dt
@@ -1102,10 +1164,25 @@ class RaceScene:
         self.car.draw(screen, camera)  # yours last, so it's on top
         for bullet in self.bullets:
             bullet.draw(screen, camera)
+        self.draw_steam(screen)
         self.draw_hud(screen)
         if self.state != RaceScene.RACING:
             self.draw_result(screen)
         self.game.tuning.draw(screen, self.game.fonts)
+
+    def draw_steam(self, screen):
+        """Steam bursts drawn OVER the cars and road, so they hide what's
+        underneath: you drive through on memory. A cloud of overlapping puffs,
+        drifting a little so it looks alive."""
+        for rect in self.track.steam_showing(self.race_time):
+            area = self.camera.to_screen(rect)
+            cloud = pygame.Surface(area.size, pygame.SRCALPHA)
+            step = settings.TILE_SIZE
+            for x in range(0, area.width + step, step):
+                for y in range(0, area.height + step, step):
+                    wobble = math.sin(self.race_time * 2 + x * 0.05 + y * 0.07) * 6
+                    pygame.draw.circle(cloud, (*settings.STEAM, 235), (x + wobble, y), step * 0.9)
+            screen.blit(cloud, area)
 
     def draw_car_status(self, screen):
         """Top left: your weapon and ammo, then hits in a row and the car's

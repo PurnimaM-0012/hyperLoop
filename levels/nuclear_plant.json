@@ -1,0 +1,199 @@
+{
+  "name": "Nuclear Plant",
+  "track": "cooling_ring",
+  "loop_cap": 160,
+  "start_area": "machine_room",
+  "areas": {
+    "machine_room": "areas/machine_room.json",
+    "plant": "areas/nuclear_plant.json"
+  },
+  "parts": {
+    "1": {
+      "name": "Control rod",
+      "colour": [
+        120,
+        230,
+        90
+      ]
+    },
+    "2": {
+      "name": "Steam regulator",
+      "colour": [
+        225,
+        228,
+        232
+      ]
+    },
+    "3": {
+      "name": "Core coupling",
+      "colour": [
+        240,
+        150,
+        60
+      ]
+    }
+  },
+  "_reactor": "The second timer: the reactor heats from 'start' % and melts down after 'meltdown_after' seconds of loop time, unless the valve puzzle routes the coolant first.",
+  "reactor": {
+    "start": 30,
+    "meltdown_after": 55
+  },
+  "_flood": "The leaking coolant floods the basement (the f tiles) this many seconds into each loop, unless the valve puzzle is solved first.",
+  "flood_after": 25,
+  "locks": [
+    {
+      "area": "plant",
+      "door": [
+        [
+          36,
+          14
+        ],
+        [
+          36,
+          15
+        ],
+        [
+          36,
+          16
+        ]
+      ],
+      "effect": "cool_reactor",
+      "open_message": "Coolant flows. The reactor cools and the door opens",
+      "puzzle": {
+        "type": "flow",
+        "title": "Coolant and power valves",
+        "nodes": {
+          "TANK": [
+            0,
+            1
+          ],
+          "j1": [
+            2,
+            1
+          ],
+          "DRAIN": [
+            4,
+            0
+          ],
+          "PUMP": [
+            4,
+            2
+          ],
+          "REACTOR": [
+            8,
+            2
+          ],
+          "GEN": [
+            0,
+            4
+          ],
+          "j2": [
+            2,
+            4
+          ],
+          "ALARM": [
+            4,
+            5
+          ],
+          "j3": [
+            6,
+            2
+          ]
+        },
+        "pipes": [
+          [
+            "TANK",
+            "j1",
+            "coolant",
+            1
+          ],
+          [
+            "j1",
+            "DRAIN",
+            "coolant",
+            2
+          ],
+          [
+            "j1",
+            "PUMP",
+            "coolant",
+            null
+          ],
+          [
+            "PUMP",
+            "j3",
+            "coolant",
+            3
+          ],
+          [
+            "j3",
+            "REACTOR",
+            "coolant",
+            null
+          ],
+          [
+            "j3",
+            "DRAIN",
+            "coolant",
+            4
+          ],
+          [
+            "GEN",
+            "j2",
+            "power",
+            5
+          ],
+          [
+            "j2",
+            "PUMP",
+            "power",
+            6
+          ],
+          [
+            "j2",
+            "ALARM",
+            "power",
+            7
+          ]
+        ],
+        "flows": [
+          {
+            "name": "power",
+            "kind": "power",
+            "source": "GEN",
+            "goal": "PUMP",
+            "avoid": [
+              "ALARM"
+            ]
+          },
+          {
+            "name": "coolant",
+            "kind": "coolant",
+            "source": "TANK",
+            "goal": "REACTOR",
+            "avoid": [
+              "DRAIN"
+            ],
+            "needs": {
+              "PUMP": "power"
+            }
+          }
+        ],
+        "wrong_message": "Wrong route: the pressure spikes.",
+        "fail_reason": "The pipes burst! Coolant everywhere."
+      }
+    }
+  ],
+  "hints": [
+    {
+      "area": "plant",
+      "tile": [
+        35,
+        13
+      ],
+      "picture": "light",
+      "title": "A warning sign by the valves:",
+      "text": "The pump only moves coolant when it has power.\nCoolant in the drain floods the basement.\nPower to the alarm locks the plant down."
+    }
+  ]
+}
