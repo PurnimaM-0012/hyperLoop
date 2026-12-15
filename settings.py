@@ -37,7 +37,7 @@ START_LOOP_DURATION = 80  # seconds in the first loop (1 min 20 s, from the desi
 START_BAG_CAPACITY = 1    # bag slots at the start of a new game
 BAG_SLOTS_PER_LEVEL = 1   # extra slots for each level cleared (subject to change)
 # Fixed level order = file names in levels/ (prison -> levels/prison.json).
-LEVEL_ORDER = ["prison", "research_facility", "nuclear_plant", "manufacturing_unit"]
+LEVEL_ORDER = ["prison", "research_facility", "nuclear_plant", "manufacturing_unit", "dock"]
 
 # --- Racing rules (Step 10) ---
 RACE_SHARE = 0.4  # the race is the last 40% of the loop: 32 s of an 80 s loop
@@ -117,6 +117,15 @@ PRESS_CYCLE = 2.4           # a press slams once every 2.4 s...
 PRESS_DOWN = 0.6            # ...and stays down 0.6 s...
 PRESS_WARN = 0.5            # ...glowing red for 0.5 s before it slams
 ARM_WIDTH = 14              # pixels: how thick a robot arm is
+
+# --- Factory puzzles (Step 19) ---
+CALIBRATION_TEST_COST = 1.0 # seconds of loop time each calibration test run costs
+
+# --- Dock hazards (Step 19) ---
+TIDE_CYCLE = 12.0           # the tide comes in once every 12 s...
+TIDE_HIGH = 4.0             # ...and covers the low boards for 4 s...
+TIDE_WARN = 2.0             # ...with puddles creeping in 2 s before
+DROP_WARN = 1.0             # on a track, a crane's shadow shows 1 s before a container drops
 
 # --- Time loop ---
 WARNING_TIME = 10         # the timer turns red at or below this many seconds
@@ -215,3 +224,7 @@ BLUEPRINT_LINE = (200, 225, 255) # ...and its lines
 STATION = (110, 100, 85)       # production stations (Step 18)
 STATION_DONE = (120, 210, 110) # a station whose step is done
 PAGE = (230, 225, 210)         # a torn blueprint page on the floor
+SEA = (40, 90, 140)            # high tide over the boards
+CONTAINER = (175, 85, 55)      # swinging / dropped containers...
+CONTAINER_RIB = (130, 60, 40)  # ...and their ribs
+CRANE_RAIL = (90, 90, 95)      # the rail a crane runs along

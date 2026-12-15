@@ -19,6 +19,10 @@
 # Factory hazards (Step 17, see factory.py): conveyor belts 'e' 'w' 'n' 's'
 # (east, west, north, south), on levels AND race tracks; "presses" and "arms"
 # are listed in the level file.
+# Dock hazards (Step 19, see dock.py): 't' tidal pier boards (flooded at high
+# tide), 'W' the sea and 'K' container stacks (both solid); "cranes" are
+# listed in the level file. On tracks, "drops" are containers cranes lower
+# onto the road.
 # 'D' is a locked door. The level file's "locks" say which puzzle opens
 # which door tiles (see puzzles.py); "terminals" are computers you can read.
 # The level file can also hold "hints" (drawings on walls) and "intro"
@@ -37,6 +41,7 @@ import pygame
 
 import settings
 from machine import Machine, Part
+from dock import Crane
 from factory import BELT_DIRECTIONS, Press, RobotArm
 from production import Page, ProductionChain
 from puzzles import Lock, Terminal
@@ -49,6 +54,7 @@ FINISH_LINE = "="
 LASER, MIRROR_STAND, MOAT, ROPE_POST = "l", "o", "~", "r"
 LOCKED_DOOR = "D"
 RADIATION, STEAM_VENT, FLOOD = "z", "%", "f"
+TIDAL = "t"
 
 
 def level_path(level_id):
@@ -124,6 +130,9 @@ class Track:
       "crates"        [column, row] of each mystery weapon crate (weapons.py)
       "steam"         steam bursts that hide the road (Step 16): a rect of tiles,
                       covered for "on" seconds of every "cycle", from "offset"
+      "drops"         containers cranes lower onto the road (Step 19), same timing
+      A waypoint can be {"tile": [c, r], "alt": [c, r]}: rivals use the alt
+      when a dropped container blocks the way to the main one.
     """
 
     def __init__(self, track_id):
@@ -166,6 +175,25 @@ class Track:
             rect = pygame.Rect(left * size, top * size, (right - left + 1) * size, (bottom - top + 1) * size)
             self.steam.append((rect, burst["cycle"], burst["on"], burst["offset"]))
 
+        # Containers cranes drop onto the road (Step 19): a rect of tiles that
+        # becomes a barrier for "on" seconds of every "cycle", from "offset".
+        self.drops = []
+        for drop in data.get("drops", []):
+            left, top, right, bottom = drop["rect"]
+            rect = pygame.Rect(left * size, top * size, (right - left + 1) * size, (bottom - top + 1) * size)
+            self.drops.append((rect, drop["cycle"], drop["on"], drop["offset"]))
+
+    def drops_due(self, race_time):
+        """The drop rects that SHOULD be down right now (the race scene only
+        lowers one when no car is underneath it)."""
+        return [rect for rect, cycle, on, offset in self.drops
+                if (race_time - offset) % cycle < on]
+
+    def drops_coming(self, race_time):
+        """Drops about to come down within DROP_WARN seconds: show a shadow."""
+        return [rect for rect, cycle, on, offset in self.drops
+                if cycle - settings.DROP_WARN <= (race_time - offset) % cycle]
+
     def steam_showing(self, race_time):
         """The steam rects covering the road right now."""
         return [rect for rect, cycle, on, offset in self.steam
@@ -203,6 +231,7 @@ class Area:
         self.vents = []
         self.flood = set()
         self.belts = {}          # (column, row) -> the (x, y) direction that belt pushes
+        self.tide = set()        # tidal pier boards (Step 19)
 
         # The map never changes while playing, so we draw it ONCE onto this
         # surface and just copy that picture every frame.
@@ -250,6 +279,8 @@ class Area:
                     self.flood.add((column, row))
                 elif symbol in BELT_DIRECTIONS:
                     self.belts[(column, row)] = BELT_DIRECTIONS[symbol]
+                elif symbol == TIDAL:
+                    self.tide.add((column, row))
 
                 if tile_symbol not in tile_types:
                     raise ValueError(f"{where}: unknown symbol '{symbol}'. "
@@ -425,6 +456,7 @@ class Level:
         # --- Presses and robot arms (Step 17), both optional.
         self.presses = [Press(info, info.get("area", self.start_area)) for info in data.get("presses", [])]
         self.arms = [RobotArm(info, info.get("area", self.start_area)) for info in data.get("arms", [])]
+        self.cranes = [Crane(info, info.get("area", self.start_area)) for info in data.get("cranes", [])]
 
         # --- The start sequence and wall hints (Step 14), both optional.
         self.intro = data.get("intro")

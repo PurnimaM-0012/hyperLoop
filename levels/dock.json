@@ -1,0 +1,19 @@
+{
+  "name": "Dock",
+  "_story": "The saboteur's escape route. The director shipped the stabiliser here to escape alone.",
+  "track": "container_yard",
+  "loop_cap": 160,
+  "start_area": "machine_room",
+  "areas": {"machine_room": "areas/machine_room.json", "dock": "areas/dock.json"},
+  "parts": {
+    "1": {"name": "Field stabiliser", "colour": [120, 220, 230]},
+    "2": {"name": "Gyro housing", "colour": [210, 180, 120]},
+    "3": {"name": "Signal relay", "colour": [240, 120, 120]}
+  },
+  "_cranes": "Each crane swings a container from one tile to another and back every period (s); size in tiles. They swing ACROSS walkways, so you wait for a gap.",
+  "cranes": [
+    {"area": "dock", "from": [24, 1], "to": [24, 7], "size": [2, 2], "period": 4},
+    {"area": "dock", "from": [19, 1], "to": [19, 8], "size": [2, 2], "period": 6, "offset": 1.5},
+    {"area": "dock", "from": [21, 17], "to": [28, 17], "size": [2, 2], "period": 5}
+  ]
+}

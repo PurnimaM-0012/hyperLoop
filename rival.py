@@ -25,8 +25,22 @@ class RivalDriver:
         # Waypoints come in tiles (column, row); turn them into world pixels
         # at each tile's centre.
         size = settings.TILE_SIZE
-        self.waypoints = [pygame.Vector2(col * size + size / 2, row * size + size / 2)
-                          for col, row in waypoints]
+
+        def centre(tile):
+            return pygame.Vector2(tile[0] * size + size / 2, tile[1] * size + size / 2)
+
+        # A waypoint is [column, row], or {"tile": [...], "alt": [...]} when
+        # there's another way round if a dropped container blocks it.
+        self.waypoints, self.alternatives = [], {}
+        for i, point in enumerate(waypoints):
+            if isinstance(point, dict):
+                self.waypoints.append(centre(point["tile"]))
+                self.alternatives[i] = centre(point["alt"])
+            else:
+                self.waypoints.append(centre(point))
+        self.blocked = []          # rects of dropped containers, set by the race each frame
+        self.lane_start = None     # the split (first waypoint index) we've picked a lane for
+        self.use_alt = False       # ...and whether we picked the alternative lane
         self.target = 0            # index of the waypoint it's heading for
         self.near_player = False   # was it near your car last frame? (for the rubber band)
         self.repair_left = None    # seconds until a broken rival is repaired, or None
@@ -34,12 +48,12 @@ class RivalDriver:
     def controls(self):
         """Decide this frame's 'keys'. Returns (throttle, brake, steer, handbrake)."""
         car = self.car
-        target = self.waypoints[self.target]
+        target = self.choose(self.target)
         reach = settings.RIVAL_WAYPOINT_REACH * settings.TILE_SIZE
         if car.pos.distance_to(target) < reach:
             # Close enough: aim for the next waypoint. % wraps back to the first.
             self.target = (self.target + 1) % len(self.waypoints)
-            target = self.waypoints[self.target]
+            target = self.choose(self.target)
 
         # Which way would it have to face to point at the target?
         # atan2 turns a direction (x, y) into an angle, in the same system
@@ -61,6 +75,32 @@ class RivalDriver:
         brake = sharp_corner and too_fast
         throttle = not brake
         return throttle, brake, steer, False  # the AI never uses the handbrake
+
+    def choose(self, index):
+        """The waypoint to aim for. Waypoints with alternatives come in runs
+        (two lanes side by side). The lane is picked ONCE, on the way into
+        the run, so the rival never swerves across into the other lane."""
+        main = self.waypoints[index]
+        if index not in self.alternatives:
+            self.lane_start = None
+            return main
+        start = index
+        while start - 1 in self.alternatives:
+            start -= 1
+        if self.lane_start != start:        # coming up to a split: pick a lane
+            self.lane_start = start
+            self.use_alt = self.lane_blocked(start)
+        return self.alternatives[index] if self.use_alt else main
+
+    def lane_blocked(self, start):
+        """Is anything dropped (or about to drop) along the main lane?
+        clipline() gives the part of a line inside a rect: empty = clear."""
+        points = [pygame.Vector2(self.car.pos)]
+        i = start
+        while i in self.alternatives:
+            points.append(self.waypoints[i])
+            i += 1
+        return any(rect.clipline(a, b) for rect in self.blocked for a, b in zip(points, points[1:]))
 
     def rubber_band(self, player_car):
         """Near your car, flip a coin ONCE: 15% faster or 15% slower, until

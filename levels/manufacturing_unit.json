@@ -193,6 +193,46 @@
           "done_message": "You pour the alloy into the mould."
         }
       ]
+    },
+    {
+      "area": "factory",
+      "part": "3",
+      "steps": [
+        {
+          "id": "calibrate",
+          "name": "Capacitor fabricator",
+          "tile": [
+            39,
+            27
+          ],
+          "done_message": "Calibrated. The fabricator hums and builds the capacitor.",
+          "puzzle": {
+            "type": "gauge",
+            "title": "Capacitor fabricator: calibration",
+            "dials": [
+              {
+                "name": "Voltage"
+              },
+              {
+                "name": "Plate gap"
+              },
+              {
+                "name": "Charge time"
+              }
+            ],
+            "target": [
+              6,
+              2,
+              8
+            ],
+            "weights": [
+              3,
+              2,
+              1
+            ]
+          }
+        }
+      ]
     }
   ],
   "_pages": "Torn blueprint pages: walk over one to find it (saved for good). 'strip' = which strip of the blueprint it is.",
@@ -264,7 +304,7 @@
         22,
         11
       ],
-      "open_message": "The fabricator reads the blueprint: the capacitor bay opens",
+      "open_message": "The blueprint is complete: the capacitor bay opens",
       "puzzle": {
         "type": "blueprint",
         "title": "Capacitor blueprint",

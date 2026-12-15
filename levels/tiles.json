@@ -21,5 +21,8 @@
   "w": {"name": "conveyor belt running west", "solid": false, "colour": [60, 58, 54]},
   "n": {"name": "conveyor belt running north", "solid": false, "colour": [60, 58, 54]},
   "s": {"name": "conveyor belt running south", "solid": false, "colour": [60, 58, 54]},
+  "W": {"name": "the sea (deep water)", "solid": true, "colour": [30, 60, 90]},
+  "t": {"name": "low pier boards (flooded at high tide)", "solid": false, "colour": [90, 70, 50]},
+  "K": {"name": "container stack", "solid": true, "colour": [140, 70, 50]},
   "D": {"name": "locked door (solid until its keypad code is entered; the game draws it)", "solid": false, "colour": [34, 31, 28]}
 }

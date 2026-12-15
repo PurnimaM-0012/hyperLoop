@@ -14,11 +14,13 @@
 #   flow  open and shut valves to route coolant and power
 #   dial  pick one setting from a list (production steps, Step 18)
 #   blueprint  put torn strips in order so their lines join up
+#   gauge  calibrate a machine: test runs swing a needle (each test costs time)
 # A Terminal is a readable screen of pages (it can't be failed).
 #
 # Every puzzle has the same three methods, like a scene:
 #   reset()              fresh for a new loop
-#   handle_event(event)  returns "close", "correct", "fail" or None
+#   handle_event(event)  returns "close", "correct", "fail", None, or "spend"
+#                        (a calibration test: take a little time off the clock)
 #   draw(screen, fonts)  draws the puzzle panel
 
 import pygame
@@ -548,6 +550,88 @@ class BlueprintPuzzle(Puzzle):
         screen.blit(keys, keys.get_rect(midbottom=(panel.centerx, panel.bottom - 10)))
 
 
+# ---------------- gauge (calibrating a machine) ----------------
+
+class GaugePuzzle(Puzzle):
+    """Calibrate a machine. Set its dials, then run a TEST: one gauge needle
+    shows how far the result is from spec (0 = calibrated). Every dial moves
+    the needle by a different amount, so change one at a time and watch
+    which way the needle goes. Each test costs loop time (the scene takes it
+    off the clock when handle_event returns "spend")."""
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.dials = data["dials"]          # [{"name": ...}, ...], each 0-9
+        self.target = data["target"]        # the calibrated settings
+        self.weights = data["weights"]      # how hard each dial pulls the needle
+        self.worst = sum(w * 9 for w in self.weights)  # the needle's full scale
+        self.reset()
+
+    def reset(self):
+        super().reset()
+        self.values = [0] * len(self.dials)
+        self.selected = 0
+        self.reading = None   # the last test's result (None = not tested yet)
+        self.history = []     # (settings, reading) of the last few tests
+
+    def measure(self, values):
+        """How far off spec these settings make the part (0 = perfect)."""
+        return sum(w * abs(v - t) for v, t, w in zip(values, self.target, self.weights))
+
+    def handle_event(self, event):
+        if event.key == pygame.K_ESCAPE:
+            return "close"
+        if event.key in (pygame.K_UP, pygame.K_w):
+            self.selected = (self.selected - 1) % len(self.dials)
+        elif event.key in (pygame.K_DOWN, pygame.K_s):
+            self.selected = (self.selected + 1) % len(self.dials)
+        elif event.key in (pygame.K_LEFT, pygame.K_a):
+            self.values[self.selected] = max(0, self.values[self.selected] - 1)
+        elif event.key in (pygame.K_RIGHT, pygame.K_d):
+            self.values[self.selected] = min(9, self.values[self.selected] + 1)
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.reading = self.measure(self.values)
+            self.history = ([(list(self.values), self.reading)] + self.history)[:4]
+            return "correct" if self.reading == 0 else "spend"
+        return None
+
+    def draw(self, screen, fonts):
+        panel = draw_panel(screen, fonts, self.title, (660, 440))
+        # The dials, on the left.
+        for i, dial in enumerate(self.dials):
+            y = panel.top + 70 + i * 60
+            box = pygame.Rect(panel.left + 24, y, 280, 46)
+            pygame.draw.rect(screen, settings.KEYPAD_KEY, box, border_radius=6)
+            if i == self.selected:
+                pygame.draw.rect(screen, settings.HIGHLIGHT, box, width=3, border_radius=6)
+            screen.blit(fonts["small"].render(dial["name"], True, settings.TEXT), (box.left + 12, y + 14))
+            value = fonts["medium"].render(str(self.values[i]), True, settings.HIGHLIGHT)
+            screen.blit(value, value.get_rect(midright=(box.right - 16, box.centery)))
+        # The gauge, on the right: a half circle, 0 (calibrated) on the right.
+        centre = pygame.Vector2(panel.left + 480, panel.top + 220)
+        radius = 120
+        pygame.draw.arc(screen, settings.DIM_TEXT, (centre.x - radius, centre.y - radius, radius * 2, radius * 2),
+                        0, 3.1416, 4)
+        pygame.draw.circle(screen, settings.WIN, centre + (radius, 0), 7)       # the target mark
+        if self.reading is not None:
+            share = min(1.0, self.reading / self.worst)          # 0 = right end, 1 = left end
+            tip = centre + pygame.Vector2(radius - 12, 0).rotate(-180 * share)
+            pygame.draw.line(screen, settings.TIMER_WARNING, centre, tip, 4)
+            label = fonts["medium"].render(f"{self.reading}", True, settings.TEXT)
+            screen.blit(label, label.get_rect(midtop=(centre.x, centre.y + 10)))
+        else:
+            label = fonts["small"].render("Run a test", True, settings.DIM_TEXT)
+            screen.blit(label, label.get_rect(midtop=(centre.x, centre.y + 10)))
+        # The last few tests, so you can compare.
+        for i, (values, reading) in enumerate(self.history):
+            line = fonts["small"].render(f"{'-'.join(map(str, values))}  ->  {reading}", True, settings.DIM_TEXT)
+            screen.blit(line, (panel.left + 30, panel.top + 260 + i * 24))
+        cost = settings.CALIBRATION_TEST_COST
+        footer = f"Up/Down: dial   Left/Right: set   Enter: test ({cost:g} s)   Esc: back"
+        keys = fonts["small"].render(footer, True, settings.DIM_TEXT)
+        screen.blit(keys, keys.get_rect(midbottom=(panel.centerx, panel.bottom - 10)))
+
+
 # ---------------- terminals and locks ----------------
 
 class Terminal:
@@ -588,7 +672,7 @@ class Terminal:
 
 
 PUZZLE_TYPES = {"code": CodePuzzle, "mix": MixPuzzle, "lens": LensPuzzle, "flow": FlowPuzzle,
-                "dial": DialPuzzle, "blueprint": BlueprintPuzzle}
+                "dial": DialPuzzle, "blueprint": BlueprintPuzzle, "gauge": GaugePuzzle}
 
 
 def make_puzzle(data):

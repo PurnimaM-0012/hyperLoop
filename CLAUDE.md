@@ -42,8 +42,9 @@ Debug keys: R reset loop, B +1 bag slot.
 | `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, trap tiles (`l` laser, `o` mirror stand, `~` moat, `r` rope post), `robots` and `utilities`, each level's `track` (null = no race) and `loop_cap`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
 | `traps.py` | Prison traps: `LaserGroup` + `MirrorStand`, the moat + `RopePost` bridges, `PoliceBot` (patrol route, 4-tile 60-degree view cone, line of sight, EMP stun) |
 | `story.py` | `Intro` (start sequence: an NPC wakes you, names HELIOS-7, flees; a police bot's light in the distance), wall-drawing hints (sun, flask, light) |
-| `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), `DialPuzzle` (pick a setting), `BlueprintPuzzle` (order torn strips; no penalty), plus readable `Terminal`s; a lock may have a separate `station`; 3 wrong = loop resets |
+| `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), `DialPuzzle` (pick a setting), `BlueprintPuzzle` (order torn strips; no penalty), `GaugePuzzle` (calibrate dials by test runs that cost loop time), plus readable `Terminal`s; a lock may have a separate `station`; 3 wrong = loop resets |
 | `production.py` | Remaking destroyed parts: `ProductionChain` of `Step`s at stations, used in order (a `persistent` step survives loops as a `Progress` flag); torn blueprint `Page`s to find |
+| `dock.py` | Dock hazards: tides (`t` boards flooded 4 s in every 12), `Crane` (a container swinging across a walkway), container drawing; `W` sea and `K` container stacks are solid tiles |
 | `factory.py` | Manufacturing Unit hazards: conveyor belts (`e` `w` `n` `s` tiles; on tracks they shove cars sideways), `Press` (slams on a rhythm, red warning first), `RobotArm` (swings round a pivot) |
 | `hazards.py` | Nuclear Plant hazards: `Dosimeter` (radiation `z` tiles), steam vents (`%`, bursting in a wave), the flooding basement (`f`), and the `Reactor` temperature (the second timer) |
 | `utilities.py` | `Utility` bag item: owned for good once picked up (in `Progress.utilities`), back in the bag every loop, single-use per loop |
@@ -56,7 +57,7 @@ Debug keys: R reset loop, B +1 bag slot.
 | `rival.py` | `RivalDriver`: steers a rival car along the track's waypoints; the 6-tile, 15% coin-flip rubber band; when to shoot / drop mines; 50% chance a broken rival is repaired after 3 s |
 | `weapons.py` | Mystery `Crate` (gun or mines, replaces your weapon), `Bullet` (path check against tunnelling), `Mine`, `use_weapon()`, `gun_hit()`, `mine_hit()` |
 | `tuning.py` | Live tuning panel on the track (Tab); F6 writes `tuning.txt` |
-| `levels/tracks/` | Race tracks as text maps (`=` start/finish line, digits `1` `2` `3` = checkpoints in order, `>` `v` `<` `^` arrows, `,` grass at 25% speed, `e` `w` `n` `s` conveyor strips), plus `rival_starts`, `waypoints`, `crates` and `steam` |
+| `levels/tracks/` | Race tracks as text maps (`=` start/finish line, digits `1` `2` `3` = checkpoints in order, `>` `v` `<` `^` arrows, `,` grass at 25% speed, `e` `w` `n` `s` conveyor strips), plus `rival_starts`, `waypoints` (with optional `alt` lanes), `crates`, `steam` and `drops` (containers cranes lower onto the road) |
 | `time_loop.py` | The countdown and `format_time()` |
 | `progress.py` | Persistent state (never touched by `reset_loop()`), saved to `save.json`; `best_bonus` per level, and `loop_length()` worked out from it; `flags` for things time can't undo (pages found, the chrono-alloy mould) |
 | `settings.py` | Every tunable number and colour |
@@ -108,6 +109,14 @@ pour. Field emitter: vault keypad FE12B; the design document says 14 coil turns 
 tampered with (an engineer's note says 12 and that someone wanted HELIOS-7 to fail); a scorched
 label gives class B. Phase capacitor: find 4 torn blueprint pages (one in the arm hall), order
 the strips at the drafting table (lines must join: 7-3-9-1) to open the capacitor bay.
+Step 19 done: a 4th factory machine, the capacitor fabricator (gauge calibration: 3 dials,
+each test costs 1 s and shows how far off spec; target 6-2-8), so the Phase capacitor needs
+the blueprint AND calibration. Level 5, the Dock (machine room + 48 x 30 dock), no puzzles
+yet: Field stabiliser past cranes swinging across the container-yard aisles; Gyro housing at
+the end of a tidal pier; Signal relay on the ship, past a crane over the pier and a tidal
+gangway. Empty harbour master's office and warehouse wait for puzzles. Race track: the
+Container Yard, where cranes drop containers into one lane of a split, then the other;
+rivals pick the open lane. HUD key hints moved to the top row.
 Next: to be decided with the owner (town movement: sneak/dash; NPCs; the language puzzles;
 levels after the Research Facility). Later: repairs/fuel/salvage. See the design doc.
 

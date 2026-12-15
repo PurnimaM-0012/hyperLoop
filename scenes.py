@@ -23,6 +23,7 @@ from rival import RivalDriver
 from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
 from hazards import Dosimeter, Reactor, draw_flood, draw_radiation, draw_vents, tile_of, vent_is_bursting
+from dock import draw_container, draw_tide, draw_tide_meter, tide_is_high
 from factory import belt_push, draw_belts
 from level import load_owned_utility
 from production import draw_station
@@ -532,6 +533,11 @@ class LevelScene:
         for arm in self.level.arms:
             if arm.area == self.area_name and arm.hits(player_box, self.loop_elapsed):
                 return "Hit by a robot arm!"
+        for crane in self.level.cranes:
+            if crane.area == self.area_name and crane.crushes(player_box, self.loop_elapsed):
+                return "Crushed by a swinging container!"
+        if tide_is_high(self.loop_elapsed) and tile_of(player_box.center) in area.tide:
+            return "Swept off the pier by the tide!"
         standing_on = tile_of(player_box.center)
         if standing_on in area.vents and vent_is_bursting(standing_on[0], self.loop_elapsed):
             return "Scalded by a steam vent!"
@@ -639,6 +645,9 @@ class LevelScene:
             result = self.active.handle_event(event)
             if result == "close":
                 self.state = LevelScene.PLAYING
+            elif result == "spend":
+                # A calibration test run: it takes a little of the loop.
+                self.time_loop.time_left -= settings.CALIBRATION_TEST_COST
             elif result == "correct" and self.active_step:
                 self.state = LevelScene.PLAYING
                 chain, step = self.active_step
@@ -810,6 +819,7 @@ class LevelScene:
             if part.area == self.area_name:
                 part.draw(screen, camera)
         draw_belts(screen, camera, area.belts, self.elapsed)
+        draw_tide(screen, camera, area.tide, self.loop_elapsed)
         draw_radiation(screen, camera, area.radiation, self.elapsed)
         draw_vents(screen, camera, area.vents, self.loop_elapsed)
         draw_flood(screen, camera, area.flood, self.flooded(), self.elapsed)
@@ -825,6 +835,9 @@ class LevelScene:
         for arm in level.arms:
             if arm.area == self.area_name:
                 arm.draw(screen, camera, self.loop_elapsed)
+        for crane in level.cranes:
+            if crane.area == self.area_name:
+                crane.draw(screen, camera, self.loop_elapsed)
         if self.state == LevelScene.INTRO:
             self.intro.draw(screen, camera, self.game.fonts, self.elapsed)
         # Show what's in the bag as a row of small squares above the player.
@@ -863,6 +876,9 @@ class LevelScene:
         y = settings.HUD_HEIGHT + 8
         if self.reactor:
             self.reactor.draw(screen, fonts, (16, y))
+            y += 26
+        if self.area.tide:
+            draw_tide_meter(screen, fonts, (16, y), self.loop_elapsed)
             y += 26
         if self.dosimeter.dose > 0:
             label = fonts["small"].render("Radiation", True, settings.TEXT)
@@ -940,8 +956,9 @@ class LevelScene:
 
         # Left: the level name, plus the area when the level has several.
         name = self.level.name
-        if len(self.level.areas) > 1:
-            name += " - " + self.area_name.replace("_", " ").capitalize()
+        area_label = self.area_name.replace("_", " ").capitalize()
+        if len(self.level.areas) > 1 and area_label.lower() != name.lower():
+            name += " - " + area_label
         level_text = fonts["small"].render(name, True, settings.TEXT)
         screen.blit(level_text, (16, 36))
         hints = []
@@ -956,8 +973,10 @@ class LevelScene:
         if self.can_race():
             hints.append("X: race now")
         if hints:
+            # Top row, beside the FPS counter: long level names on the row
+            # below would otherwise push the hints into the timer.
             hint = fonts["small"].render("   ".join(hints), True, settings.DIM_TEXT)
-            screen.blit(hint, (level_text.get_width() + 32, 36))
+            screen.blit(hint, (96, 12))
 
         # Right: the bag's slots, the parts counter beside them, and below,
         # the names of what's in the bag.
@@ -1010,6 +1029,15 @@ class LevelScene:
 #  RACING (one lap against a rival and the clock, with weapons)
 # =====================================================================
 
+class TrackSurface:
+    """What a car needs from the track this frame: the barriers (including
+    containers the cranes have dropped) and how fast each tile lets it go."""
+
+    def __init__(self, area, dropped):
+        self.walls = area.walls + dropped
+        self.speed_at = area.speed_at
+
+
 class RaceScene:
     RACING = "racing"
     WON = "won"          # first over the line
@@ -1043,6 +1071,7 @@ class RaceScene:
         # A dictionary can use any object as a key, here each Car.
         self.next_checkpoint = {car: 0 for car in self.all_cars()}
         self.race_time = 0.0  # seconds since the start (for the steam bursts)
+        self.dropped = []     # containers lying on the road right now (Step 19)
         self.state = RaceScene.RACING
         self.lost_reason = ""
         self.bonus = 0
@@ -1126,11 +1155,29 @@ class RaceScene:
         keys = pygame.key.get_pressed()
         return keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
+    def barriers(self):
+        """The track's barriers plus any containers on the road right now."""
+        return self.track.area.walls + self.dropped
+
+    def update_drops(self):
+        """Cranes lower containers on a schedule, and lift them again. One is
+        only lowered when no car is underneath it: it waits for a gap."""
+        due = self.track.drops_due(self.race_time)
+        still_down = [rect for rect in self.dropped if rect in due]
+        for rect in due:
+            if rect not in still_down and rect.collidelist([car.rect for car in self.all_cars()]) == -1:
+                still_down.append(rect)
+        self.dropped = still_down
+        # Rivals avoid containers that are down AND ones about to drop.
+        coming = self.track.drops_coming(self.race_time)
+        for rival in self.rivals:
+            rival.blocked = self.dropped + coming
+
     def drive(self, car, controls, dt):
         """Move one car for this frame. A hard barrier hit slows it for a
         moment. Returns how hard it hit a barrier."""
         throttle, brake, steer, handbrake = controls
-        impact = car.update(dt, throttle, brake, steer, handbrake, self.track.area)
+        impact = car.update(dt, throttle, brake, steer, handbrake, TrackSurface(self.track.area, self.dropped))
         car.bump(impact)
         # A conveyor strip shoves the car across it. If that would push it
         # into a barrier, the barrier wins and the car stays put.
@@ -1139,7 +1186,7 @@ class RaceScene:
             before = pygame.Vector2(car.pos)
             car.pos += pygame.Vector2(push) * settings.BELT_CAR_PUSH * dt
             car.sync_rect()
-            if car.rect.collidelist(self.track.area.walls) != -1:
+            if car.rect.collidelist(self.barriers()) != -1:
                 car.pos = before
                 car.sync_rect()
         return impact
@@ -1173,7 +1220,7 @@ class RaceScene:
                 gun_hit(target)
                 if target is self.car:
                     felt = max(felt, settings.GUN_SHAKE_IMPACT)
-            elif bullet.life > 0 and not bullet.hit_wall(self.track.area.walls):
+            elif bullet.life > 0 and not bullet.hit_wall(self.barriers()):
                 flying.append(bullet)
         self.bullets = flying
 
@@ -1193,6 +1240,7 @@ class RaceScene:
 
     def update(self, dt):
         self.race_time += dt
+        self.update_drops()
         racing = (self.state == RaceScene.RACING)
         if racing:
             self.time_left -= dt
@@ -1266,6 +1314,12 @@ class RaceScene:
         screen.fill(settings.BACKGROUND)
         screen.blit(self.track_picture, camera.to_screen(self.track_picture.get_rect()))
         draw_belts(screen, camera, self.track.area.belts, self.race_time)
+        # Crane drops: a shadow just before one comes down, then the container.
+        for rect in self.track.drops_coming(self.race_time):
+            if rect not in self.dropped:
+                pygame.draw.rect(screen, settings.CRANE_RAIL, camera.to_screen(rect), width=3)
+        for rect in self.dropped:
+            draw_container(screen, camera.to_screen(rect))
         for x, y, _, _, life in self.dust:
             spot = camera.to_screen(pygame.Rect(round(x), round(y), 0, 0)).topleft
             pygame.draw.circle(screen, settings.DUST, spot, 2 + life * 6)  # shrinks as it fades
