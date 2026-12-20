@@ -125,6 +125,7 @@ CALIBRATION_TEST_COST = 1.0 # seconds of loop time each calibration test run cos
 TIDE_CYCLE = 12.0           # the tide comes in once every 12 s...
 TIDE_HIGH = 4.0             # ...and covers the low boards for 4 s...
 TIDE_WARN = 2.0             # ...with puddles creeping in 2 s before
+MORSE_UNIT = 0.25           # seconds per Morse "unit" (a dot); a dash is 3 units
 DROP_WARN = 1.0             # on a track, a crane's shadow shows 1 s before a container drops
 
 # --- Time loop ---
@@ -228,3 +229,5 @@ SEA = (40, 90, 140)            # high tide over the boards
 CONTAINER = (175, 85, 55)      # swinging / dropped containers...
 CONTAINER_RIB = (130, 60, 40)  # ...and their ribs
 CRANE_RAIL = (90, 90, 95)      # the rail a crane runs along
+LINK = (200, 190, 150)         # stairs and doorways between areas (Step 20)
+LAMP = (255, 240, 170)         # the lighthouse lamp, when it's lit

@@ -63,13 +63,13 @@ def level_path(level_id):
 
 def read_level_name(level_id):
     """Just the level's display name, e.g. 'Prison' (used by the menu)."""
-    with open(level_path(level_id)) as file:
+    with open(level_path(level_id), encoding="utf-8") as file:
         return json.load(file)["name"]
 
 
 def load_tile_types():
     """Read the tile legend: symbol -> {solid, colour, image}."""
-    with open(settings.TILES_FILE) as file:
+    with open(settings.TILES_FILE, encoding="utf-8") as file:
         data = json.load(file)
     tile_types = {}
     for symbol, info in data.items():
@@ -137,7 +137,7 @@ class Track:
 
     def __init__(self, track_id):
         file_name = os.path.join("tracks", track_id + ".json")
-        with open(os.path.join(settings.LEVELS_DIR, file_name)) as file:
+        with open(os.path.join(settings.LEVELS_DIR, file_name), encoding="utf-8") as file:
             data = json.load(file)
         self.name = data["name"]
         self.area = Area(track_id, data["map"], load_tile_types(), file_name)
@@ -351,7 +351,7 @@ def load_owned_utility(utility_id):
     It has no place to lie in this level (position None): it only exists in
     your bag. Returns None if the file no longer lists it."""
     level_id, short_id = utility_id.split(":", 1)
-    with open(level_path(level_id)) as file:
+    with open(level_path(level_id), encoding="utf-8") as file:
         data = json.load(file)
     for info in data.get("utilities", []):
         if info.get("id", info["type"]) == short_id:
@@ -363,7 +363,7 @@ class Level:
     def __init__(self, level_id):
         self.id = level_id
         source = f"{level_id}.json"
-        with open(level_path(level_id)) as file:
+        with open(level_path(level_id), encoding="utf-8") as file:
             data = json.load(file)
         self.name = data["name"]
         # The level's race track (levels/tracks/<track>.json), or None
@@ -381,7 +381,7 @@ class Level:
         else:                                  # a level made of several areas
             self.areas = {}
             for area_name, file_name in data["areas"].items():
-                with open(os.path.join(settings.LEVELS_DIR, file_name)) as file:
+                with open(os.path.join(settings.LEVELS_DIR, file_name), encoding="utf-8") as file:
                     rows = json.load(file)["map"]
                 self.areas[area_name] = Area(area_name, rows, tile_types, file_name)
             self.start_area = data["start_area"]
@@ -423,15 +423,33 @@ class Level:
         self.parts.sort(key=lambda part: part.symbol)  # 1, 2, 3...
         self.machine = Machine(machine_rect, len(self.parts))
 
-        # --- Portals: in a two-area level, each area's P leads to the other ---
+        # --- Portals: the P tiles join two areas. In a two-area level that's
+        # automatic; with more areas, "portal": [area, area] says which two.
         self.portal_links = {}
         if len(self.areas) == 2:
-            first, second = self.areas.values()
+            pair = list(self.areas)
+        else:
+            pair = data.get("portal", [])
+        if pair:
+            first, second = (self.areas[name] for name in pair)
             if first.portal is None or second.portal is None:
-                raise ValueError(f"{source}: both areas need a P (portal) tile")
+                raise ValueError(f"{source}: both portal areas need a P (portal) tile")
             self.portal_links = {first.name: second.name, second.name: first.name}
-        elif len(self.areas) > 2:
-            raise ValueError(f"{source}: levels with more than 2 areas aren't supported yet")
+
+        # --- Links (Step 20): stairs and doorways between areas. Each joins a
+        # tile in one area to a tile in another, both ways. Step on one end
+        # and you come out at the other.
+        self.links = []
+        for info in data.get("links", []):
+            ends = []
+            for end in (info["a"], info["b"]):
+                if end["area"] not in self.areas:
+                    raise ValueError(f"{source}: a link goes to an unknown area '{end['area']}'")
+                col, row = end["tile"]
+                rect = pygame.Rect(col * settings.TILE_SIZE, row * settings.TILE_SIZE,
+                                   settings.TILE_SIZE, settings.TILE_SIZE)
+                ends.append({"area": end["area"], "rect": rect, "label": end.get("label", "")})
+            self.links.append(ends)
 
         # --- Police robots and utilities (Step 13), listed in the level file.
         # Positions are [column, row] tiles; "area" is only needed in a
@@ -457,6 +475,8 @@ class Level:
         self.presses = [Press(info, info.get("area", self.start_area)) for info in data.get("presses", [])]
         self.arms = [RobotArm(info, info.get("area", self.start_area)) for info in data.get("arms", [])]
         self.cranes = [Crane(info, info.get("area", self.start_area)) for info in data.get("cranes", [])]
+        # Lamps that flash a message in Morse code (the lighthouse, Step 20).
+        self.lamps = [dict(info, area=info.get("area", self.start_area)) for info in data.get("lamps", [])]
 
         # --- The start sequence and wall hints (Step 14), both optional.
         self.intro = data.get("intro")

@@ -39,12 +39,12 @@ Debug keys: R reset loop, B +1 bag slot.
 |---|---|
 | `main.py` | Window, `Game` object (fonts, progress, current scene), the game loop |
 | `scenes.py` | `MenuScene` and `LevelScene` (timer, `reset_loop()`, portals, parts, HUD) |
-| `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, trap tiles (`l` laser, `o` mirror stand, `~` moat, `r` rope post), `robots` and `utilities`, each level's `track` (null = no race) and `loop_cap`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
+| `level.py` | Loads levels from `levels/*.json`: areas (text maps), walls, parts, machine, portals, trap tiles (`l` laser, `o` mirror stand, `~` moat, `r` rope post), `robots` and `utilities`, each level's `track` (null = no race) and `loop_cap`; any number of areas, joined by the P `portal` pair and `links` (stairs/doorways); `lamps`; `Track` loads a race track: finish line, checkpoints, rival starts, waypoints |
 | `traps.py` | Prison traps: `LaserGroup` + `MirrorStand`, the moat + `RopePost` bridges, `PoliceBot` (patrol route, 4-tile 60-degree view cone, line of sight, EMP stun) |
 | `story.py` | `Intro` (start sequence: an NPC wakes you, names HELIOS-7, flees; a police bot's light in the distance), wall-drawing hints (sun, flask, light) |
-| `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), `DialPuzzle` (pick a setting), `BlueprintPuzzle` (order torn strips; no penalty), `GaugePuzzle` (calibrate dials by test runs that cost loop time), plus readable `Terminal`s; a lock may have a separate `station`; 3 wrong = loop resets |
+| `puzzles.py` | `Lock` (door tiles + puzzle, optional `effect`) and the puzzles: `CodePuzzle` (keypad, fingerprint smudges), `MixPuzzle` (chemicals), `LensPuzzle` (mirrors + beam), `FlowPuzzle` (valves routing coolant and power), `DialPuzzle` (pick a setting), `BlueprintPuzzle` (order torn strips; no penalty), `GaugePuzzle` (calibrate dials by test runs that cost loop time), plus readable `Terminal`s (optionally showing signal `flags`); a lock may have a separate `station`; 3 wrong = loop resets |
 | `production.py` | Remaking destroyed parts: `ProductionChain` of `Step`s at stations, used in order (a `persistent` step survives loops as a `Progress` flag); torn blueprint `Page`s to find |
-| `dock.py` | Dock hazards: tides (`t` boards flooded 4 s in every 12), `Crane` (a container swinging across a walkway), container drawing; `W` sea and `K` container stacks are solid tiles |
+| `dock.py` | Dock hazards: tides (`t` boards flooded 4 s in every 12), `Crane` (a container swinging across a walkway), container drawing, the Morse lamp (`morse_lit()`); `W` sea and `K` container stacks are solid tiles |
 | `factory.py` | Manufacturing Unit hazards: conveyor belts (`e` `w` `n` `s` tiles; on tracks they shove cars sideways), `Press` (slams on a rhythm, red warning first), `RobotArm` (swings round a pivot) |
 | `hazards.py` | Nuclear Plant hazards: `Dosimeter` (radiation `z` tiles), steam vents (`%`, bursting in a wave), the flooding basement (`f`), and the `Reactor` temperature (the second timer) |
 | `utilities.py` | `Utility` bag item: owned for good once picked up (in `Progress.utilities`), back in the bag every loop, single-use per loop |
@@ -117,6 +117,16 @@ the end of a tidal pier; Signal relay on the ship, past a crane over the pier an
 gangway. Empty harbour master's office and warehouse wait for puzzles. Race track: the
 Container Yard, where cranes drop containers into one lane of a split, then the other;
 rivals pick the open lane. HUD key hints moved to the top row.
+Step 20 done: the Dock rebuilt as a building with two floors and two extra places. Top floor:
+entrance (portal), harbour master's office (signal flag chart), warehouse (cargo manifest),
+canteen/lockers, customs, stairs down. Ground floor (quay): stairs up, the container yard with
+its cranes, tidal piers, the weighbridge office, a hatch into the ship, the breakwater (tidal)
+to the lighthouse. Ship: crew quarters, galley, engine room, cargo hold, bridge, and the
+captain's cabin. Lighthouse: a lamp flashing HELM in Morse, a Morse chart, the keeper's log.
+Puzzles: Field stabiliser in container TRK 5530 (the manifest says 8,000 kg of fish, the
+weighbridge says 9,350); Gyro housing in a tool crate (the mast's flags read TIDE with the
+chart); Signal relay in the captain's cabin (HELM, from the lamp). The captain's log reveals
+the saboteur's motive. Level files are read as UTF-8.
 Next: to be decided with the owner (town movement: sneak/dash; NPCs; the language puzzles;
 levels after the Research Facility). Later: repairs/fuel/salvage. See the design doc.
 

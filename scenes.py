@@ -23,9 +23,9 @@ from rival import RivalDriver
 from weapons import Crate, gun_hit, mine_hit, use_weapon
 from time_loop import TimeLoop, format_time
 from hazards import Dosimeter, Reactor, draw_flood, draw_radiation, draw_vents, tile_of, vent_is_bursting
-from dock import draw_container, draw_tide, draw_tide_meter, tide_is_high
+from dock import draw_container, draw_lamp, draw_tide, draw_tide_meter, tide_is_high
 from factory import belt_push, draw_belts
-from level import load_owned_utility
+from level import centred_in, load_owned_utility
 from production import draw_station
 from puzzles import BlueprintPuzzle
 from story import Intro, draw_hint_picture, draw_text_box, hint_near
@@ -252,6 +252,7 @@ class LevelScene:
         # A portal only works once you've stepped OFF a portal. Without this,
         # you'd arrive standing on the other portal and bounce straight back.
         self.portal_ready = True
+        self.link_ready = True
 
         # A replay is playing any level other than the one you're up to.
         # Replays don't show sub-parts built in other levels on the machine.
@@ -324,6 +325,7 @@ class LevelScene:
         self.area_name = self.level.start_area  # every loop starts at the machine
         self.player.reset()  # back to S; parts leave the bag (they go home below)
         self.portal_ready = True
+        self.link_ready = True
         self.race_done = False  # a new loop brings a new race
         # Each new loop lasts as long as Progress says, so race wins make
         # the NEXT loop longer.
@@ -566,6 +568,36 @@ class LevelScene:
             self.player.teleport(self.level.portal_arrival(destination))
             self.portal_ready = False  # must step off before it works again
 
+    def use_links(self):
+        """Stairs and doorways (Step 20): step onto one end of a link and you
+        come out on the other end, in the other area. Like portals, a link
+        only works again once you've stepped off one, or you'd bounce back."""
+        on_a_link = False
+        for ends in self.level.links:
+            for here, there in ((ends[0], ends[1]), (ends[1], ends[0])):
+                if here["area"] == self.area_name and here["rect"].collidepoint(self.player.rect.center):
+                    on_a_link = True
+                    if self.link_ready:
+                        self.area_name = there["area"]
+                        self.player.teleport(centred_in(there["rect"], settings.PLAYER_SIZE))
+                        self.link_ready = False
+                        return
+        if not on_a_link:
+            self.link_ready = True
+
+    def draw_links(self, screen):
+        """Each link end: a doorway with a small label, like "Up" or "Ship"."""
+        fonts = self.game.fonts
+        for ends in self.level.links:
+            for end in ends:
+                if end["area"] != self.area_name:
+                    continue
+                box = self.camera.to_screen(end["rect"])
+                pygame.draw.rect(screen, settings.LINK, box.inflate(-4, -4), width=3, border_radius=4)
+                if end["label"]:
+                    label = fonts["small"].render(end["label"], True, settings.LINK)
+                    screen.blit(label, label.get_rect(midbottom=(box.centerx, box.top - 2)))
+
     def drop_item(self):
         """Q: put the most recently picked-up item on the ground where you stand."""
         bag = self.player.bag
@@ -768,6 +800,7 @@ class LevelScene:
         level = self.level
         walls = solid_rects(level, self.area_name, self.closed_doors())
         self.player.update(dt, walls)
+        self.use_links()
         # A conveyor belt carries you along, on top of your own walking.
         push = belt_push(self.area.belts, self.player.rect.center)
         if push:
@@ -825,6 +858,10 @@ class LevelScene:
         draw_flood(screen, camera, area.flood, self.flooded(), self.elapsed)
         self.draw_traps(screen)
         self.draw_doors_and_hints(screen)
+        self.draw_links(screen)
+        for lamp in level.lamps:
+            if lamp["area"] == self.area_name:
+                draw_lamp(screen, camera, lamp["tile"], lamp["message"], self.loop_elapsed)
         for utility in self.all_utilities():
             if utility.area == self.area_name:
                 utility.draw(screen, camera)

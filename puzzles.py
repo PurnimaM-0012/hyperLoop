@@ -641,7 +641,10 @@ class Terminal:
         self.area = area
         self.rect = tile_rect(*data["tile"])
         self.title = data["title"]
-        self.pages = data["pages"]
+        self.pages = data.get("pages", [[]])
+        # Optional signal flags shown under the text (the Dock): each has two
+        # colours (top and bottom half) and, on a chart, the letter it means.
+        self.flags = data.get("flags", [])
         self.reset()
 
     def reset(self):
@@ -661,9 +664,27 @@ class Terminal:
         for i, line in enumerate(self.pages[self.page]):
             text = fonts["small"].render(line, True, settings.TEXT)
             screen.blit(text, (panel.left + 30, panel.top + 66 + i * 28))
+        self.draw_flags(screen, fonts, panel)
         footer = f"Page {self.page + 1} of {len(self.pages)}   Left/Right: turn page   Esc: step back"
         keys = fonts["small"].render(footer, True, settings.DIM_TEXT)
         screen.blit(keys, keys.get_rect(midbottom=(panel.centerx, panel.bottom - 10)))
+
+    def draw_flags(self, screen, fonts, panel):
+        """A row of signal flags (two colours each), with letters if given."""
+        if not self.flags:
+            return
+        size = 56
+        left = panel.centerx - len(self.flags) * (size + 14) // 2
+        top = panel.bottom - 170
+        for i, flag in enumerate(self.flags):
+            box = pygame.Rect(left + i * (size + 14), top, size, size)
+            top_colour, bottom_colour = (tuple(c) for c in flag["colours"])
+            pygame.draw.rect(screen, top_colour, (box.left, box.top, size, size // 2))
+            pygame.draw.rect(screen, bottom_colour, (box.left, box.centery, size, size // 2))
+            pygame.draw.rect(screen, settings.TEXT, box, width=1)
+            if flag.get("label"):
+                label = fonts["medium"].render(flag["label"], True, settings.TEXT)
+                screen.blit(label, label.get_rect(midtop=(box.centerx, box.bottom + 6)))
 
     def draw_on_map(self, screen, camera):
         screen_box = camera.to_screen(self.rect).inflate(-8, -10)

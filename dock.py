@@ -116,3 +116,52 @@ def draw_container(screen, box):
     for x in range(box.left + 6, box.right - 2, 8):
         pygame.draw.line(screen, settings.CONTAINER_RIB, (x, box.top + 3), (x, box.bottom - 3), 2)
     pygame.draw.rect(screen, settings.BACKGROUND, box, width=2)
+
+
+# ---------------- the lighthouse lamp (Morse code) ----------------
+
+# Morse code: each letter is a pattern of short (.) and long (-) flashes.
+MORSE = {
+    "A": ".-", "B": "-...", "C": "-.-.", "D": "-..", "E": ".", "F": "..-.", "G": "--.",
+    "H": "....", "I": "..", "J": ".---", "K": "-.-", "L": ".-..", "M": "--", "N": "-.",
+    "O": "---", "P": ".--.", "Q": "--.-", "R": ".-.", "S": "...", "T": "-", "U": "..-",
+    "V": "...-", "W": ".--", "X": "-..-", "Y": "-.--", "Z": "--..",
+}
+
+
+def morse_timeline(message):
+    """The message as a list of (lit?, seconds) pieces, repeating forever.
+    Standard Morse timing, in units: a dot is 1 lit, a dash 3 lit; 1 dark
+    between flashes, 3 between letters, 7 after the whole word."""
+    unit = settings.MORSE_UNIT
+    pieces = []
+    for letter in message:
+        for i, symbol in enumerate(MORSE[letter]):
+            if i:
+                pieces.append((False, unit))          # gap between flashes
+            pieces.append((True, unit if symbol == "." else 3 * unit))
+        pieces.append((False, 3 * unit))              # gap between letters
+    pieces[-1] = (False, 7 * unit)                    # longer pause before it repeats
+    return pieces
+
+
+def morse_lit(message, loop_time):
+    """Is the lamp lit at this moment?"""
+    pieces = morse_timeline(message)
+    t = loop_time % sum(seconds for _, seconds in pieces)
+    for lit, seconds in pieces:
+        if t < seconds:
+            return lit
+        t -= seconds
+    return False
+
+
+def draw_lamp(screen, camera, tile, message, loop_time):
+    box = camera.to_screen(tile_rect(*tile))
+    if morse_lit(message, loop_time):
+        glow = pygame.Surface((box.width * 3, box.height * 3), pygame.SRCALPHA)
+        pygame.draw.circle(glow, (*settings.LAMP, 90), glow.get_rect().center, box.width * 1.4)
+        screen.blit(glow, glow.get_rect(center=box.center))
+        pygame.draw.circle(screen, settings.LAMP, box.center, box.width // 2 - 2)
+    else:
+        pygame.draw.circle(screen, settings.CRANE_RAIL, box.center, box.width // 2 - 2)

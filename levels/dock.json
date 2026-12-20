@@ -1,19 +1,553 @@
 {
   "name": "Dock",
-  "_story": "The saboteur's escape route. The director shipped the stabiliser here to escape alone.",
+  "_story": "The saboteur's escape route... and the director's. Two floors: the top floor has the entrance and the offices; the ground floor (the quay) is where the ship is moored. The lighthouse stands apart, out on the breakwater.",
   "track": "container_yard",
   "loop_cap": 160,
   "start_area": "machine_room",
-  "areas": {"machine_room": "areas/machine_room.json", "dock": "areas/dock.json"},
-  "parts": {
-    "1": {"name": "Field stabiliser", "colour": [120, 220, 230]},
-    "2": {"name": "Gyro housing", "colour": [210, 180, 120]},
-    "3": {"name": "Signal relay", "colour": [240, 120, 120]}
+  "areas": {
+    "machine_room": "areas/machine_room.json",
+    "top_floor": "areas/dock_top_floor.json",
+    "quay": "areas/dock_quay.json",
+    "ship": "areas/dock_ship.json",
+    "lighthouse": "areas/dock_lighthouse.json"
   },
-  "_cranes": "Each crane swings a container from one tile to another and back every period (s); size in tiles. They swing ACROSS walkways, so you wait for a gap.",
+  "_portal": "With more than two areas, say which two the P tiles join.",
+  "portal": [
+    "machine_room",
+    "top_floor"
+  ],
+  "_links": "Stairs and doorways: step on one end, come out at the other.",
+  "links": [
+    {
+      "a": {
+        "area": "top_floor",
+        "tile": [
+          32,
+          16
+        ],
+        "label": "Down"
+      },
+      "b": {
+        "area": "quay",
+        "tile": [
+          3,
+          5
+        ],
+        "label": "Up"
+      }
+    },
+    {
+      "a": {
+        "area": "quay",
+        "tile": [
+          25,
+          23
+        ],
+        "label": "Ship"
+      },
+      "b": {
+        "area": "ship",
+        "tile": [
+          2,
+          9
+        ],
+        "label": "Quay"
+      }
+    },
+    {
+      "a": {
+        "area": "quay",
+        "tile": [
+          44,
+          26
+        ],
+        "label": "Lighthouse"
+      },
+      "b": {
+        "area": "lighthouse",
+        "tile": [
+          8,
+          11
+        ],
+        "label": "Breakwater"
+      }
+    }
+  ],
+  "parts": {
+    "1": {
+      "name": "Field stabiliser",
+      "colour": [
+        120,
+        220,
+        230
+      ]
+    },
+    "2": {
+      "name": "Gyro housing",
+      "colour": [
+        210,
+        180,
+        120
+      ]
+    },
+    "3": {
+      "name": "Signal relay",
+      "colour": [
+        240,
+        120,
+        120
+      ]
+    }
+  },
   "cranes": [
-    {"area": "dock", "from": [24, 1], "to": [24, 7], "size": [2, 2], "period": 4},
-    {"area": "dock", "from": [19, 1], "to": [19, 8], "size": [2, 2], "period": 6, "offset": 1.5},
-    {"area": "dock", "from": [21, 17], "to": [28, 17], "size": [2, 2], "period": 5}
+    {
+      "area": "quay",
+      "from": [
+        24,
+        1
+      ],
+      "to": [
+        24,
+        7
+      ],
+      "size": [
+        2,
+        2
+      ],
+      "period": 4
+    },
+    {
+      "area": "quay",
+      "from": [
+        19,
+        1
+      ],
+      "to": [
+        19,
+        8
+      ],
+      "size": [
+        2,
+        2
+      ],
+      "period": 6,
+      "offset": 1.5
+    },
+    {
+      "area": "quay",
+      "from": [
+        21,
+        17
+      ],
+      "to": [
+        28,
+        17
+      ],
+      "size": [
+        2,
+        2
+      ],
+      "period": 5
+    }
+  ],
+  "lamps": [
+    {
+      "area": "lighthouse",
+      "tile": [
+        8,
+        3
+      ],
+      "message": "HELM"
+    }
+  ],
+  "locks": [
+    {
+      "area": "quay",
+      "door": [
+        [
+          28,
+          3
+        ],
+        [
+          29,
+          3
+        ],
+        [
+          30,
+          3
+        ]
+      ],
+      "open_message": "Container TRK 5530 swings open",
+      "puzzle": {
+        "type": "code",
+        "title": "Container lock: number?",
+        "password": "TRK5530",
+        "wrong_message": "Wrong container number.",
+        "fail_reason": "The yard alarm goes off!"
+      }
+    },
+    {
+      "area": "quay",
+      "door": [
+        [
+          9,
+          26
+        ]
+      ],
+      "open_message": "The tool crate unlocks",
+      "puzzle": {
+        "type": "code",
+        "title": "Tool crate",
+        "password": "TIDE",
+        "wrong_message": "Wrong word.",
+        "fail_reason": "The crate's alarm wails!"
+      }
+    },
+    {
+      "area": "ship",
+      "door": [
+        [
+          34,
+          7
+        ]
+      ],
+      "open_message": "The captain's cabin unlocks",
+      "puzzle": {
+        "type": "code",
+        "title": "Captain's cabin",
+        "password": "HELM",
+        "wrong_message": "Wrong code.",
+        "fail_reason": "The ship's alarm goes off!"
+      }
+    }
+  ],
+  "terminals": [
+    {
+      "area": "top_floor",
+      "tile": [
+        12,
+        2
+      ],
+      "title": "Harbour master: signal flag chart",
+      "pages": [
+        [
+          "Ships and the pier mast signal with flags, one letter each.",
+          "Read a flag by its colours, top then bottom."
+        ]
+      ],
+      "flags": [
+        {
+          "colours": [
+            [
+              200,
+              50,
+              50
+            ],
+            [
+              235,
+              235,
+              235
+            ]
+          ],
+          "label": "A"
+        },
+        {
+          "colours": [
+            [
+              50,
+              90,
+              200
+            ],
+            [
+              230,
+              200,
+              50
+            ]
+          ],
+          "label": "D"
+        },
+        {
+          "colours": [
+            [
+              235,
+              235,
+              235
+            ],
+            [
+              50,
+              90,
+              200
+            ]
+          ],
+          "label": "E"
+        },
+        {
+          "colours": [
+            [
+              230,
+              200,
+              50
+            ],
+            [
+              30,
+              30,
+              30
+            ]
+          ],
+          "label": "I"
+        },
+        {
+          "colours": [
+            [
+              50,
+              90,
+              200
+            ],
+            [
+              235,
+              235,
+              235
+            ]
+          ],
+          "label": "N"
+        },
+        {
+          "colours": [
+            [
+              200,
+              50,
+              50
+            ],
+            [
+              230,
+              200,
+              50
+            ]
+          ],
+          "label": "O"
+        },
+        {
+          "colours": [
+            [
+              235,
+              235,
+              235
+            ],
+            [
+              200,
+              50,
+              50
+            ]
+          ],
+          "label": "S"
+        },
+        {
+          "colours": [
+            [
+              30,
+              30,
+              30
+            ],
+            [
+              230,
+              200,
+              50
+            ]
+          ],
+          "label": "T"
+        }
+      ]
+    },
+    {
+      "area": "top_floor",
+      "tile": [
+        22,
+        2
+      ],
+      "title": "Warehouse: cargo manifest",
+      "pages": [
+        [
+          "CARGO MANIFEST - BERTH 3",
+          "",
+          "CONTAINER     CONTENTS          DECLARED",
+          "HLX 4471      Frozen fish        8,000 kg",
+          "MRS 2093      Machine parts     12,500 kg",
+          "OCN 7716      Textiles           6,200 kg",
+          "TRK 5530      Frozen fish        8,000 kg",
+          "",
+          "Customs inspection waived. Signed: the Director"
+        ]
+      ]
+    },
+    {
+      "area": "quay",
+      "tile": [
+        34,
+        2
+      ],
+      "title": "Weighbridge log",
+      "pages": [
+        [
+          "WEIGHBRIDGE - LAST NIGHT",
+          "",
+          "HLX 4471 ........  8,000 kg",
+          "MRS 2093 ........ 12,500 kg",
+          "OCN 7716 ........  6,200 kg",
+          "TRK 5530 ........  9,350 kg"
+        ]
+      ]
+    },
+    {
+      "area": "quay",
+      "tile": [
+        11,
+        25
+      ],
+      "title": "Pier signal mast",
+      "pages": [
+        [
+          "Four flags flap on the mast above the tool crate."
+        ]
+      ],
+      "flags": [
+        {
+          "colours": [
+            [
+              30,
+              30,
+              30
+            ],
+            [
+              230,
+              200,
+              50
+            ]
+          ]
+        },
+        {
+          "colours": [
+            [
+              230,
+              200,
+              50
+            ],
+            [
+              30,
+              30,
+              30
+            ]
+          ]
+        },
+        {
+          "colours": [
+            [
+              50,
+              90,
+              200
+            ],
+            [
+              230,
+              200,
+              50
+            ]
+          ]
+        },
+        {
+          "colours": [
+            [
+              235,
+              235,
+              235
+            ],
+            [
+              50,
+              90,
+              200
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "area": "ship",
+      "tile": [
+        32,
+        2
+      ],
+      "title": "Captain's log",
+      "pages": [
+        [
+          "CAPTAIN'S LOG",
+          "",
+          "The director came aboard after midnight with one crate,",
+          "marked STABILISER. He paid us to sail at dawn. Alone.",
+          "His staff were to stay behind."
+        ],
+        [
+          "Later, one of his own scientists ran down the pier,",
+          "shouting that HELIOS-7 had to be shut down",
+          "before it tore the town apart.",
+          "The director had them dragged off the gangway."
+        ],
+        [
+          "Then the sky over the facility turned white.",
+          "",
+          "I have written this entry before.",
+          "I am sure of it."
+        ]
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "area": "lighthouse",
+      "tile": [
+        3,
+        6
+      ],
+      "picture": "light",
+      "title": "A Morse code chart on the wall:",
+      "text": "A •—    D —••    E •    H ••••    I ••    L •—••    M ——\nN —•    O ———    R •—•    S •••    T —\nA short flash is a dot •, a long flash is a dash —."
+    },
+    {
+      "area": "lighthouse",
+      "tile": [
+        12,
+        6
+      ],
+      "picture": "note",
+      "title": "The keeper's log:",
+      "text": "Every night the captain had me flash his cabin code from the lamp,\nso his crew could find their way in after dark."
+    },
+    {
+      "area": "ship",
+      "tile": [
+        3,
+        3
+      ],
+      "picture": "note",
+      "title": "A note pinned in the crew quarters:",
+      "text": "Shore leave cancelled. The director wants us ready to sail at dawn.\nNobody will say why."
+    },
+    {
+      "area": "top_floor",
+      "tile": [
+        36,
+        3
+      ],
+      "picture": "note",
+      "title": "A note in a locker:",
+      "text": "Something came in heavy last night.\nThe director signed for it himself."
+    },
+    {
+      "area": "top_floor",
+      "tile": [
+        4,
+        15
+      ],
+      "picture": "note",
+      "title": "A customs form:",
+      "text": "Berth 3: customs seal waived by order of the Director."
+    }
   ]
 }
